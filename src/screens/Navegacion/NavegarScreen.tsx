@@ -782,6 +782,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
   const [idResaltado, setIdResaltado] = useState<string | null>(null);
   const [zoomOutActivo, setZoomOutActivo] = useState(false);
   const [waypointRapidoActivo, setWaypointRapidoActivo] = useState(false);
+  const [waypointMoviendoId, setWaypointMoviendoId] = useState<string | null>(null);
 
   // WKF1.067: bandera para que los controles ⏮ ⏭ no disparen pitido ni
   // banner (son saltos voluntarios, no llegadas reales).
@@ -2179,41 +2180,81 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
               destinoSeleccionadoMapa?.tipo === 'waypoint' &&
               destinoSeleccionadoMapa.id === w.id;
             const esClicable = (w.clicable ?? true) !== false;
+            const isMoviendo = waypointMoviendoId === w.id;
             return (
               <Marker
-                key={`store-${w.id}-${esClicable ? 'c' : 'nc'}`}
+                key={`store-${w.id}-${esClicable ? 'c' : 'nc'}-${isMoviendo}`}
                 position={[w.lat, w.lon]}
                 icon={renderIcono(
                   w.color || '#00E56A',
                   isSelected ? 'destino' : 'normal'
                 )}
-                draggable={esClicable}
+                draggable={isMoviendo}
                 interactive={esClicable}
                 bubblingMouseEvents={esClicable ? false : undefined}
-                eventHandlers={
-                  esClicable
-                    ? {
-                        click: (e) => {
-                          L.DomEvent.stopPropagation(e.originalEvent);
-                          handleMarcadorClick(w);
-                        },
-                        dragend: (e) => {
-                          const marker = e.target as L.Marker;
-                          const latlng = marker.getLatLng();
-                          void handleWaypointDrag(w, latlng);
-                        },
-                      }
-                    : undefined
-                }
+                eventHandlers={{
+                  click: (e) => {
+                    L.DomEvent.stopPropagation(e.originalEvent);
+                    if (!isMoviendo) {
+                      handleMarcadorClick(w);
+                    }
+                  },
+                  contextmenu: (e) => {
+                    L.DomEvent.stopPropagation(e.originalEvent);
+                    setWaypointMoviendoId(w.id);
+                    setAviso(`Modo mover activo para "${w.nombre}". Arrástralo a su nueva posición.`);
+                  },
+                  dragend: (e) => {
+                    const marker = e.target as L.Marker;
+                    const latlng = marker.getLatLng();
+                    void handleWaypointDrag(w, latlng);
+                  },
+                }}
               >
                 {esClicable && (
                   <Tooltip direction="top" offset={[0, -8]} opacity={1}>
-                    {w.nombre}
+                    {isMoviendo ? 'Moviendo... (Arrastra el marcador)' : `${w.nombre} (Mantén pulsado para mover)`}
                   </Tooltip>
                 )}
               </Marker>
             );
           })}
+
+          {waypointMoviendoId && (
+            <div style={{
+              position: 'absolute',
+              top: '16px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 1000,
+              background: 'rgba(0, 0, 0, 0.85)',
+              color: '#fff',
+              padding: '10px 16px',
+              borderRadius: '8px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+              fontSize: '0.9rem',
+              border: '1px solid #00E56A'
+            }}>
+              <span>📍 Moviendo waypoint. Arrástralo en el mapa.</span>
+              <button
+                onClick={() => setWaypointMoviendoId(null)}
+                style={{
+                  background: '#00E56A',
+                  color: '#000',
+                  border: 'none',
+                  padding: '6px 12px',
+                  borderRadius: '4px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer'
+                }}
+              >
+                Listo
+              </button>
+            </div>
+          )}
 
           {marcadoresSecundarios.map(({ w }) => (
             <Marker
