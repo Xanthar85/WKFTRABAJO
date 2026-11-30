@@ -3,7 +3,7 @@
 // v1.052: precache robusto del index.html, fail-safe en fetch,
 // sin Response.error(). Aviso de actualización vía postMessage.
 
-const CACHE_NAME = 'wkf-v6';
+const CACHE_NAME = 'wkf-v7';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
