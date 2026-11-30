@@ -1337,7 +1337,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
     ];
 
     if (todosPuntos.length === 0) {
-      mapInstance.flyTo([39.5, -0.5], 12);
+      mapInstance.flyTo([40.25984652281397, 0.30488072644712677], 12);
       return;
     }
     if (todosPuntos.length === 1) {
@@ -1505,7 +1505,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
   const centroMapa: [number, number] = (() => {
     if (latActual != null && lonActual != null) return [latActual, lonActual];
     if (waypointActual) return [waypointActual.lat, waypointActual.lon];
-    return [39.5, -0.5];
+    return [40.25984652281397, 0.30488072644712677];
   })();
 
   const rutaPolyline: [number, number][] = esRutaOTrack
