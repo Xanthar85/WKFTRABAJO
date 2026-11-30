@@ -643,7 +643,7 @@ export const SpotScreen: React.FC<SpotScreenProps> = ({
     fetchSpotWeather(spot.lat, spot.lon)
       .then((data) => setWeather(spot.id, modeloId, data))
       .catch((err) => {
-        console.error('fetch spot weather', err);
+        console.warn('Error al cargar previsión', err);
         setErrorAviso(
           t('errores.refreshFailed', {
             defaultValue:

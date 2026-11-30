@@ -43,7 +43,9 @@ if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
           });
         });
       })
-      .catch((err) => console.debug('SW not registered:', err));
+      .catch((err) => {
+        console.warn('SW registration failed', err);
+      });
   });
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
