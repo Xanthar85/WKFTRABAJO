@@ -344,9 +344,9 @@ function TablaDatos<T extends { time: string }>({
   if (horas.length === 0) return null;
 
   const cols = columnas
-    .map((c) => c.minWidth ?? 'minmax(0, 1fr)')
+    .map((c) => c.minWidth ?? 'minmax(4.4rem, 1fr)')
     .join(' ');
-  const gridCols = `minmax(54px, auto) ${cols}`;
+  const gridCols = `minmax(3.6rem, auto) ${cols}`;
 
   return (
     <div style={{
@@ -355,98 +355,107 @@ function TablaDatos<T extends { time: string }>({
       overflow: 'hidden', fontSize: '0.72rem',
     }}>
       <div style={{
-        display: 'grid', gridTemplateColumns: gridCols,
-        backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)',
-        fontSize: '0.68rem', color: 'var(--text-dim)', fontWeight: 700,
-        textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0,
+        flex: 1, minHeight: 0,
+        overflowX: 'auto', overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
+        position: 'relative',
       }}>
-        <div style={{
-          padding: '6px 6px', textAlign: 'left',
-          display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
-        }}>
-          <div style={{ lineHeight: 1.2 }}>Hora</div>
-          <div style={{ lineHeight: 1.2, fontSize: '0.6rem', minHeight: '0.72rem', opacity: 0 }}>
-            {'\u00A0'}
-          </div>
-        </div>
-        {columnas.map((c) => (
-          <div
-            key={c.key}
-            style={{
-              padding: '6px 4px', textAlign: 'center',
+        <div style={{ width: '100%', minWidth: 'max-content' }}>
+          <div style={{
+            display: 'grid', gridTemplateColumns: gridCols,
+            position: 'sticky', top: 0, zIndex: 5,
+            backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)',
+            fontSize: '0.68rem', color: 'var(--text-dim)', fontWeight: 700,
+            textTransform: 'uppercase', letterSpacing: '0.04em',
+          }}>
+            <div style={{
+              padding: '6px 6px', textAlign: 'left', whiteSpace: 'nowrap',
               display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
-            }}
-          >
-            <div style={{ lineHeight: 1.2 }}>{c.label}</div>
-            <div
-              style={{
-                lineHeight: 1.2,
-                fontSize: '0.6rem',
-                minHeight: '0.72rem',
-                opacity: c.unit ? 0.75 : 0,
-                marginTop: 1,
-              }}
-            >
-              {c.unit || '\u00A0'}
+            }}>
+              <div style={{ lineHeight: 1.2 }}>Hora</div>
+              <div style={{ lineHeight: 1.2, fontSize: '0.6rem', minHeight: '0.72rem', opacity: 0 }}>
+                {'\u00A0'}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        {gruposPorDia.map(([key, { fecha, horas: horasDelDia }], diaIndex) => (
-          <React.Fragment key={key}>
-            <button
-              type="button"
-              ref={(el) => { refsDias.current[key] = el; }}
-              onClick={() => onSelectDay?.(key)}
-              style={{
-                width: '100%', textAlign: 'left', border: 'none',
-                gridColumn: '1 / -1', backgroundColor: 'var(--bg)',
-                color: 'var(--accent)', fontFamily: 'var(--font-mono, Fira Code, monospace)',
-                fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase',
-                padding: '4px 8px',
-                borderTop: diaIndex > 0 ? '1px solid var(--border)' : 'none',
-                borderBottom: '1px solid var(--border)',
-                cursor: 'pointer',
-              }}
-            >
-              {fecha.toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', {
-                weekday: 'short', day: '2-digit', month: '2-digit',
-              })}
-            </button>
-            {horasDelDia.map((h, i) => {
-              const hora = new Date(h.time).toLocaleTimeString(
-                lang === 'en' ? 'en-GB' : 'es-ES',
-                { hour: '2-digit', minute: '2-digit' }
-              );
-              return (
-                <div key={h.time} style={{
-                  display: 'grid', gridTemplateColumns: gridCols,
-                  borderTop: i > 0 ? '1px solid var(--border)' : 'none',
-                }}>
-                  <div style={{
-                    padding: '5px 6px', textAlign: 'left',
-                    fontFamily: 'var(--font-mono, Fira Code, monospace)',
-                    color: 'var(--text-dim)', fontWeight: 500,
-                  }}>{hora}</div>
-                  {columnas.map((c) => {
-                    const v = c.veredicto?.(h) ?? null;
-                    const color = colorNumero(v, colorNivel);
-                    return (
-                      <div key={c.key} style={{
-                        padding: '5px 4px', textAlign: 'center',
-                        fontFamily: 'var(--font-mono, Fira Code, monospace)',
-                        color: color ?? 'var(--text)',
-                        fontWeight: color ? 600 : 400,
-                      }}>{c.render(h)}</div>
-                    );
-                  })}
+            {columnas.map((c) => (
+              <div
+                key={c.key}
+                style={{
+                  padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap',
+                  display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
+                }}
+              >
+                <div style={{ lineHeight: 1.2 }}>{c.label}</div>
+                <div
+                  style={{
+                    lineHeight: 1.2,
+                    fontSize: '0.6rem',
+                    minHeight: '0.72rem',
+                    opacity: c.unit ? 0.75 : 0,
+                    marginTop: 1,
+                  }}
+                >
+                  {c.unit || '\u00A0'}
                 </div>
-              );
-            })}
-          </React.Fragment>
-        ))}
-        <div style={{ padding: 14 }}><TablaAyuda tabId={tabId} /></div>
+              </div>
+            ))}
+          </div>
+          {gruposPorDia.map(([key, { fecha, horas: horasDelDia }], diaIndex) => (
+            <React.Fragment key={key}>
+              <button
+                type="button"
+                ref={(el) => { refsDias.current[key] = el; }}
+                onClick={() => onSelectDay?.(key)}
+                style={{
+                  width: '100%', textAlign: 'left', border: 'none',
+                  gridColumn: '1 / -1', backgroundColor: 'var(--bg)',
+                  color: 'var(--accent)', fontFamily: 'var(--font-mono, Fira Code, monospace)',
+                  fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase',
+                  padding: '4px 8px',
+                  scrollMarginTop: '2.8rem',
+                  borderTop: diaIndex > 0 ? '1px solid var(--border)' : 'none',
+                  borderBottom: '1px solid var(--border)',
+                  cursor: 'pointer',
+                }}
+              >
+                {fecha.toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', {
+                  weekday: 'short', day: '2-digit', month: '2-digit',
+                })}
+              </button>
+              {horasDelDia.map((h, i) => {
+                const hora = new Date(h.time).toLocaleTimeString(
+                  lang === 'en' ? 'en-GB' : 'es-ES',
+                  { hour: '2-digit', minute: '2-digit' }
+                );
+                return (
+                  <div key={h.time} style={{
+                    display: 'grid', gridTemplateColumns: gridCols,
+                    borderTop: i > 0 ? '1px solid var(--border)' : 'none',
+                  }}>
+                    <div style={{
+                      padding: '5px 6px', textAlign: 'left', whiteSpace: 'nowrap',
+                      fontFamily: 'var(--font-mono, Fira Code, monospace)',
+                      color: 'var(--text-dim)', fontWeight: 500,
+                    }}>{hora}</div>
+                    {columnas.map((c) => {
+                      const v = c.veredicto?.(h) ?? null;
+                      const color = colorNumero(v, colorNivel);
+                      return (
+                        <div key={c.key} style={{
+                          padding: '5px 6px', textAlign: 'center',
+                          fontFamily: 'var(--font-mono, Fira Code, monospace)',
+                          color: color ?? 'var(--text)',
+                          fontWeight: color ? 600 : 400,
+                        }}>{c.render(h)}</div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
+        <div style={{ padding: 14, position: 'sticky', left: 0 }}><TablaAyuda tabId={tabId} /></div>
       </div>
     </div>
   );
@@ -2369,46 +2378,48 @@ const TablaSol: React.FC<{ lang: string; lat: number; lon: number }> = ({ lang, 
   return (
     <div style={{
       borderRadius: 8, border: '1px solid var(--border)',
-      overflow: 'hidden', fontSize: '0.72rem',
+      overflowX: 'auto', WebkitOverflowScrolling: 'touch', fontSize: '0.72rem',
     }}>
-      <div style={{
-        display: 'grid', gridTemplateColumns: 'minmax(64px, auto) repeat(6, 1fr)',
-        backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)',
-        fontSize: '0.68rem', color: 'var(--text-dim)',
-        fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
-      }}>
-        <div style={{ padding: '6px 6px' }}>{t('factors.date')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.sunrise')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.solarNoon')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.sunset')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.twilightAstro')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.twilightNautical')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.twilightCivil')}</div>
-      </div>
-      {filas.map(({ key, fecha, sol }, i) => (
-        <div key={key} style={{
-          display: 'grid', gridTemplateColumns: 'minmax(64px, auto) repeat(6, 1fr)',
-          borderTop: i > 0 ? '1px solid var(--border)' : 'none',
+      <div style={{ width: '100%', minWidth: 'max-content' }}>
+        <div style={{
+          display: 'grid', gridTemplateColumns: 'minmax(5.5rem, auto) repeat(6, minmax(5.2rem, 1fr))',
+          backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)',
+          fontSize: '0.68rem', color: 'var(--text-dim)',
+          fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
         }}>
-          <div style={{
-            padding: '5px 6px',
-            fontFamily: 'var(--font-mono, Fira Code, monospace)',
-            color: 'var(--text-dim)', fontWeight: 500,
-          }}>{fechaLarga(fecha, lang)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(sol?.orto)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(sol?.mediodiaSolar)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(sol?.ocaso)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)', fontSize: '0.68rem' }}>
-            {sol ? `${fmt(sol.crepusculoAstronomicoInicio)}–${fmt(sol.crepusculoAstronomicoFin)}` : '—'}
-          </div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)', fontSize: '0.68rem' }}>
-            {sol ? `${fmt(sol.crepusculoNauticoInicio)}–${fmt(sol.crepusculoNauticoFin)}` : '—'}
-          </div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)', fontSize: '0.68rem' }}>
-            {sol ? `${fmt(sol.crepusculoCivilInicio)}–${fmt(sol.crepusculoCivilFin)}` : '—'}
-          </div>
+          <div style={{ padding: '6px 6px', whiteSpace: 'nowrap' }}>{t('factors.date')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.sunrise')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.solarNoon')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.sunset')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.twilightAstro')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.twilightNautical')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.twilightCivil')}</div>
         </div>
-      ))}
+        {filas.map(({ key, fecha, sol }, i) => (
+          <div key={key} style={{
+            display: 'grid', gridTemplateColumns: 'minmax(5.5rem, auto) repeat(6, minmax(5.2rem, 1fr))',
+            borderTop: i > 0 ? '1px solid var(--border)' : 'none',
+          }}>
+            <div style={{
+              padding: '5px 6px', whiteSpace: 'nowrap',
+              fontFamily: 'var(--font-mono, Fira Code, monospace)',
+              color: 'var(--text-dim)', fontWeight: 500,
+            }}>{fechaLarga(fecha, lang)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(sol?.orto)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(sol?.mediodiaSolar)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(sol?.ocaso)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)', fontSize: '0.68rem' }}>
+              {sol ? `${fmt(sol.crepusculoAstronomicoInicio)}–${fmt(sol.crepusculoAstronomicoFin)}` : '—'}
+            </div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)', fontSize: '0.68rem' }}>
+              {sol ? `${fmt(sol.crepusculoNauticoInicio)}–${fmt(sol.crepusculoNauticoFin)}` : '—'}
+            </div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)', fontSize: '0.68rem' }}>
+              {sol ? `${fmt(sol.crepusculoCivilInicio)}–${fmt(sol.crepusculoCivilFin)}` : '—'}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
@@ -2439,44 +2450,46 @@ const TablaLuna: React.FC<{ lang: string; lat: number; lon: number }> = ({ lang,
   return (
     <div style={{
       borderRadius: 8, border: '1px solid var(--border)',
-      overflow: 'hidden', fontSize: '0.72rem',
+      overflowX: 'auto', WebkitOverflowScrolling: 'touch', fontSize: '0.72rem',
     }}>
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(64px, auto) 1fr 0.7fr 0.7fr 0.9fr 0.9fr 0.9fr',
-        backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)',
-        fontSize: '0.68rem', color: 'var(--text-dim)',
-        fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
-      }}>
-        <div style={{ padding: '6px 6px' }}>{t('factors.date')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.moonPhase')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.moonAge')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.moonIllum')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.moonrise')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.moonTransit')}</div>
-        <div style={{ padding: '6px 4px', textAlign: 'center' }}>{t('factors.moonset')}</div>
-      </div>
-      {filas.map(({ key, fecha, luna }, i) => (
-        <div key={key} style={{
+      <div style={{ width: '100%', minWidth: 'max-content' }}>
+        <div style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(64px, auto) 1fr 0.7fr 0.7fr 0.9fr 0.9fr 0.9fr',
-          borderTop: i > 0 ? '1px solid var(--border)' : 'none',
+          gridTemplateColumns: 'minmax(5.5rem, auto) minmax(7rem, 1fr) minmax(4rem, 0.7fr) minmax(4rem, 0.7fr) minmax(4.5rem, 0.9fr) minmax(4.5rem, 0.9fr) minmax(4.5rem, 0.9fr)',
+          backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)',
+          fontSize: '0.68rem', color: 'var(--text-dim)',
+          fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
         }}>
-          <div style={{
-            padding: '5px 6px',
-            fontFamily: 'var(--font-mono, Fira Code, monospace)',
-            color: 'var(--text-dim)', fontWeight: 500,
-          }}>{fechaLarga(fecha, lang)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontSize: '0.7rem' }}>
-            {emojiFase(luna.fase)} {nombreFase(luna.fase, lang === 'en' ? 'en' : 'es')}
-          </div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{luna.edad.toFixed(1)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{Math.round(luna.iluminacion * 100)}%</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(luna.ortoLunar)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(luna.transitoLunar)}</div>
-          <div style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(luna.ocasoLunar)}</div>
+          <div style={{ padding: '6px 6px', whiteSpace: 'nowrap' }}>{t('factors.date')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.moonPhase')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.moonAge')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.moonIllum')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.moonrise')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.moonTransit')}</div>
+          <div style={{ padding: '6px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('factors.moonset')}</div>
         </div>
-      ))}
+        {filas.map(({ key, fecha, luna }, i) => (
+          <div key={key} style={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(5.5rem, auto) minmax(7rem, 1fr) minmax(4rem, 0.7fr) minmax(4rem, 0.7fr) minmax(4.5rem, 0.9fr) minmax(4.5rem, 0.9fr) minmax(4.5rem, 0.9fr)',
+            borderTop: i > 0 ? '1px solid var(--border)' : 'none',
+          }}>
+            <div style={{
+              padding: '5px 6px', whiteSpace: 'nowrap',
+              fontFamily: 'var(--font-mono, Fira Code, monospace)',
+              color: 'var(--text-dim)', fontWeight: 500,
+            }}>{fechaLarga(fecha, lang)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontSize: '0.7rem' }}>
+              {emojiFase(luna.fase)} {nombreFase(luna.fase, lang === 'en' ? 'en' : 'es')}
+            </div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{luna.edad.toFixed(1)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{Math.round(luna.iluminacion * 100)}%</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(luna.ortoLunar)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(luna.transitoLunar)}</div>
+            <div style={{ padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, Fira Code, monospace)' }}>{fmt(luna.ocasoLunar)}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 };

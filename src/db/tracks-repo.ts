@@ -35,6 +35,7 @@ export interface Track {
   origen: OrigenTrack;
   rutaId?: string;
   visible?: boolean;
+  clicable?: boolean;
   favorito?: boolean;
   carpetaId?: string;
   orden?: number;
@@ -99,6 +100,7 @@ export async function crearTrack(datos: {
   origen?: OrigenTrack;
   carpetaId?: string;
   color?: string;
+  clicable?: boolean;
 }): Promise<Track> {
   const puntos = datos.puntos.map((p) => ({ ...p }));
   const metricas = calcularMetricasTrack(puntos);
@@ -123,6 +125,7 @@ export async function crearTrack(datos: {
     distanciaKm: metricas.distanciaKm,
     origen: datos.origen ?? 'grabado',
     visible: true,
+    clicable: datos.clicable,
     favorito: false,
     carpetaId: datos.carpetaId,
     orden: maxOrden + 1,

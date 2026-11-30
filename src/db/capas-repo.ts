@@ -33,6 +33,7 @@ export interface ElementoCapa {
   descripcion?: string;
   estilo?: EstiloElemento;
   visible?: boolean;
+  clicable?: boolean;
   favorito?: boolean;
   orden?: number;
 }
@@ -41,6 +42,7 @@ export interface Capa {
   id: string;
   nombre: string;
   visible: boolean;
+  clicable?: boolean;
   elementos: ElementoCapa[];
   colorCapa?: string;
   orden?: number;
@@ -155,6 +157,101 @@ export async function alternarVisibilidadElemento(
       : c
   );
   return actualizarBloque(bloqueId, { capas });
+}
+
+export async function alternarClicableElemento(
+  bloqueId: string,
+  capaId: string,
+  elementoId: string,
+  clicable: boolean
+): Promise<BloqueCapas | null> {
+  const bloque = await obtenerBloque(bloqueId);
+  if (!bloque) return null;
+  const capas = bloque.capas.map((c) =>
+    c.id === capaId
+      ? {
+          ...c,
+          clicable: clicable ? true : c.clicable,
+          elementos: c.elementos.map((el) =>
+            el.id === elementoId ? { ...el, clicable } : el
+          ),
+        }
+      : c
+  );
+  return actualizarBloque(bloqueId, { capas });
+}
+
+export async function alternarClicableCapa(
+  bloqueId: string,
+  capaId: string,
+  clicable: boolean
+): Promise<BloqueCapas | null> {
+  const bloque = await obtenerBloque(bloqueId);
+  if (!bloque) return null;
+  const capas = bloque.capas.map((c) =>
+    c.id === capaId
+      ? {
+          ...c,
+          clicable,
+          elementos: c.elementos.map((el) => ({ ...el, clicable })),
+        }
+      : c
+  );
+  return actualizarBloque(bloqueId, { capas });
+}
+
+export async function alternarClicableBloque(
+  bloqueId: string,
+  clicable: boolean
+): Promise<BloqueCapas | null> {
+  const bloque = await obtenerBloque(bloqueId);
+  if (!bloque) return null;
+  const capas = bloque.capas.map((c) => ({
+    ...c,
+    clicable,
+    elementos: c.elementos.map((el) => ({ ...el, clicable })),
+  }));
+  return actualizarBloque(bloqueId, { capas });
+}
+
+export async function alternarClicableElementosLote(
+  elementos: Array<{ bloqueId: string; capaId: string; elementoId: string }>,
+  clicable: boolean
+): Promise<BloqueCapas[]> {
+  const porBloque = new Map<string, Map<string, Set<string>>>();
+  for (const item of elementos) {
+    let capasMap = porBloque.get(item.bloqueId);
+    if (!capasMap) {
+      capasMap = new Map();
+      porBloque.set(item.bloqueId, capasMap);
+    }
+    let ids = capasMap.get(item.capaId);
+    if (!ids) {
+      ids = new Set();
+      capasMap.set(item.capaId, ids);
+    }
+    ids.add(item.elementoId);
+  }
+
+  const actualizados: BloqueCapas[] = [];
+  for (const [bloqueId, capasMap] of porBloque.entries()) {
+    const bloque = await obtenerBloque(bloqueId);
+    if (!bloque) continue;
+    const capas = bloque.capas.map((c) => {
+      const ids = capasMap.get(c.id);
+      if (!ids) return c;
+      return {
+        ...c,
+        clicable: clicable ? true : c.clicable,
+        elementos: c.elementos.map((el) =>
+          ids.has(el.id) ? { ...el, clicable } : el
+        ),
+      };
+    });
+    const act = await actualizarBloque(bloqueId, { capas });
+    if (act) actualizados.push(act);
+  }
+  return actualizados;
 }
 
 export async function alternarFavoritoElemento(
@@ -490,5 +587,152 @@ export async function reordenarElementosCapa(
     };
   });
   return actualizarBloque(bloqueId, { capas });
+}
+// Crea una nueva capa vacía al final de un bloque existente.
+export async function crearCapaEnBloque(
+  bloqueId: string,
+  nombre: string,
+  colorCapa?: string
+): Promise<{ bloque: BloqueCapas; capa: Capa } | null> {
+  const bloque = await obtenerBloque(bloqueId);
+  if (!bloque) return null;
+  let maxOrden = -1;
+  for (const c of bloque.capas) {
+    if (typeof c.orden === 'number' && c.orden > maxOrden) {
+      maxOrden = c.orden;
+    }
+  }
+  const nuevaCapa: Capa = {
+    id: nuevoId('cp'),
+    nombre: nombre.trim() || 'Nueva capa',
+    visible: true,
+    elementos: [],
+    colorCapa: colorCapa ?? undefined,
+    orden: maxOrden + 1,
+  };
+  const actualizado = await actualizarBloque(bloqueId, {
+    capas: [...bloque.capas, nuevaCapa],
+  });
+  if (!actualizado) return null;
+  return { bloque: actualizado, capa: nuevaCapa };
+}
+
+// Mueve múltiples elementos de capa en lote hacia una capa de destino,
+// agrupando las escrituras por bloque afectado.
+export async function moverElementosEntreCapasLote(
+  elementos: Array<{
+    bloqueOrigenId: string;
+    capaOrigenId: string;
+    elementoId: string;
+  }>,
+  bloqueDestinoId: string,
+  capaDestinoId: string
+): Promise<BloqueCapas[]> {
+  if (elementos.length === 0) return [];
+
+  const pendientes = elementos.filter(
+    (item) =>
+      !(
+        item.bloqueOrigenId === bloqueDestinoId &&
+        item.capaOrigenId === capaDestinoId
+      )
+  );
+  if (pendientes.length === 0) return [];
+
+  const bloquesCache = new Map<string, BloqueCapas>();
+  const cargarBloque = async (id: string): Promise<BloqueCapas | null> => {
+    if (bloquesCache.has(id)) return bloquesCache.get(id)!;
+    const b = await obtenerBloque(id);
+    if (b) bloquesCache.set(id, b);
+    return b;
+  };
+
+  const bloqueDestino = await cargarBloque(bloqueDestinoId);
+  if (!bloqueDestino) return [];
+  const capaDestino = bloqueDestino.capas.find((c) => c.id === capaDestinoId);
+  if (!capaDestino) return [];
+
+  let maxOrdenDestino = -1;
+  for (const el of capaDestino.elementos) {
+    if (typeof el.orden === 'number' && el.orden > maxOrdenDestino) {
+      maxOrdenDestino = el.orden;
+    }
+  }
+
+  const porBloqueOrigen = new Map<string, Map<string, Set<string>>>();
+  for (const item of pendientes) {
+    let porCapa = porBloqueOrigen.get(item.bloqueOrigenId);
+    if (!porCapa) {
+      porCapa = new Map<string, Set<string>>();
+      porBloqueOrigen.set(item.bloqueOrigenId, porCapa);
+    }
+    let ids = porCapa.get(item.capaOrigenId);
+    if (!ids) {
+      ids = new Set<string>();
+      porCapa.set(item.capaOrigenId, ids);
+    }
+    ids.add(item.elementoId);
+  }
+
+  const extraidos: Array<{ el: ElementoCapa; mismoBloque: boolean }> = [];
+  const modificados = new Set<string>();
+
+  for (const [bOrigId, porCapa] of porBloqueOrigen.entries()) {
+    const bOrig = await cargarBloque(bOrigId);
+    if (!bOrig) continue;
+    const mismoBloque = bOrigId === bloqueDestinoId;
+    let huboCambio = false;
+
+    const capasActualizadas = bOrig.capas.map((c) => {
+      const idsARemover = porCapa.get(c.id);
+      if (!idsARemover || idsARemover.size === 0) return c;
+      const restantes: ElementoCapa[] = [];
+      for (const el of c.elementos) {
+        if (idsARemover.has(el.id)) {
+          extraidos.push({ el, mismoBloque });
+          huboCambio = true;
+        } else {
+          restantes.push(el);
+        }
+      }
+      return { ...c, elementos: restantes };
+    });
+
+    if (huboCambio) {
+      bloquesCache.set(bOrigId, { ...bOrig, capas: capasActualizadas });
+      modificados.add(bOrigId);
+    }
+  }
+
+  if (extraidos.length === 0) return [];
+
+  const bloqueDestActual = bloquesCache.get(bloqueDestinoId)!;
+  const nuevosDestino: ElementoCapa[] = extraidos.map(({ el, mismoBloque }) => {
+    maxOrdenDestino += 1;
+    return {
+      ...el,
+      id: mismoBloque ? el.id : nuevoId('el'),
+      orden: maxOrdenDestino,
+    };
+  });
+
+  const capasDestActualizadas = bloqueDestActual.capas.map((c) =>
+    c.id === capaDestinoId
+      ? { ...c, elementos: [...c.elementos, ...nuevosDestino] }
+      : c
+  );
+  bloquesCache.set(bloqueDestinoId, {
+    ...bloqueDestActual,
+    capas: capasDestActualizadas,
+  });
+  modificados.add(bloqueDestinoId);
+
+  const resultados: BloqueCapas[] = [];
+  for (const id of modificados) {
+    const b = bloquesCache.get(id)!;
+    const act = await actualizarBloque(id, { capas: b.capas });
+    if (act) resultados.push(act);
+  }
+  return resultados;
 }
 // src/db/capas-repo.ts

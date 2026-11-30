@@ -1,0 +1,98 @@
+[IMPLEMENTADO] 1. Sincronización de WKFTRABAJO con World-Kayak-Fishing
+-Igualado WKFTRABAJO al estado de producción de World-Kayak-Fishing respetando credenciales e identidad (commit f8f5210).
+
+[IMPLEMENTADO] 2. Encabezados de tablas con fuentes grandes en móvil
+-Corregido el amontonamiento de encabezados de tablas con tamaños de letra medianos/grandes en dispositivo móvil.
+-Archivos tocados: src/screens/SpotScreen.tsx, src/screens/PrevisionScreen.tsx.
+
+[IMPLEMENTADO] 3. Mover archivos entre carpetas y capas de forma dinámica
+-Implementado flujo dinámico estilo Google Drive / Android (incluyendo selección múltiple y movimiento por lotes entre carpetas y entre capas/bloques).
+-Archivos tocados: src/db/capas-repo.ts, src/state/navegacion-store.ts, src/screens/Navegacion/ArchivosScreen.tsx.
+
+[IMPLEMENTADO] 4. Elementos no clicables / parte del fondo del mapa
+-Añadido estado `clicable?: boolean` en `ElementoCapa`, `Capa`, `Waypoint` y `Track`, con acciones individuales, por capa, por archivo/carpeta y por lote.
+-En Leaflet (`CapaMapa.tsx` y `NavegarScreen.tsx`), los elementos marcados como `🔒 Fondo` se dibujan normal pero con `interactive: false` (y recreación por `key` para eliminar `.leaflet-interactive` y `pointer-events`), sin tooltip ni captura de clics, permitiendo seleccionar o crear waypoints dentro de polígonos grandes.
+-Archivos tocados: src/db/capas-repo.ts, src/db/waypoints-repo.ts, src/db/tracks-repo.ts, src/state/navegacion-store.ts, src/components/CapaMapa.tsx, src/screens/Navegacion/NavegarScreen.tsx, src/screens/Navegacion/ArchivosScreen.tsx.
+
+[IMPLEMENTADO] 5. Botones de rotación de unidades en PanelDatosNavegacion.tsx
+-Convertidas las tarjetas "Distancia" (`km` → `mi` → `nmi`) y "Velocidad" (`kt` → `km/h` → `mph` → `m/s`) en botones en bucle sincronizados y persistidos en `useAppStore` (idéntico a `SettingsScreen.tsx`).
+-Archivo tocado: src/screens/Navegacion/PanelDatosNavegacion.tsx.
+
+------------------------------------------------------------------------
+
+[PENDIENTE] 6. Coordenadas en tiempo real copiables en PanelDatosNavegacion.tsx
+-En // src/screens/Navegacion/PanelDatosNavegacion.tsx entre "Rumbo Real xxxº" y "xxxº rumbo a seguir", saldran en todo momento las coordenadas en tiempo real del dispositivo o del kayak. Al pulsar las coordenadas que estaran en verde wkf, estas se copiaran al portapapeles de forma automatica.
+
+------------------------------------------------------------------------
+
+[PENDIENTE] 7. Modo manual con detección automática de coordenadas
+-En // src/screens/NavegacionScreen.tsx esta el boton de modo manual. Este panel mantiene su funcion tal y como esta ahora. Sin embargo le añadiremos una funcion nueva. Al introducir unas coordenadas en la casilla de rumbo verdadero, la aplicacion marcara esa ubicacion como si de un waypoint se tratase y podra guardarlo (Hay que añadir boton guardar) o navegar hasta el con solo pulsar aplicar. Para ello el modal tendra que diferenciar si le estan introduciendo una coordenada o un rumbo.
+
+  Notas de implementación (Paso 7):
+  a) Dónde está el código real:
+     * El botón de modo manual y el estado (`modalManualAbierto`, `modoManualActivo`, `datosManual`, `handleAplicarModoManual`) viven en `src/screens/Navegacion/NavegarScreen.tsx` (que se monta dentro de `src/screens/NavegacionScreen.tsx`).
+     * El modal es `src/screens/Navegacion/ModoManualModal.tsx`.
+  b) Campo de entrada y detección Rumbo vs. Coordenadas:
+     * Actualmente en `ModoManualModal.tsx`, el input de rumbo tiene `inputMode="numeric"` y `onChange` hace `.replace(/[^0-9]/g, '')`, lo que impide escribir comas, puntos, signos `-`, grados `°`, `'`, `"` o letras `N/S/E/O/W`. Hay que cambiarlo a entrada de texto libre (`inputMode="text"`) manteniendo cómodo teclear números.
+     * Reutilizar `parsearCoords` de `src/lib/coords.ts`, PERO ¡ojo!: en `src/lib/coords.ts` la función `parsearDd` usa `/(-?\d+\.?\d*)\s*[,°]?\s*(-?\d+\.?\d*)/`, donde el separador es opcional, por lo que un rumbo suelto como `"180"` o `"45"` se partiría por error en `{ lat: 18, lon: 0 }` o `{ lat: 4, lon: 5 }`.
+     * Solución recomendada: crear un detector explícito (o corregir `parsearDd` / crear `clasificarEntradaManual(texto)`):
+       1. Si el texto limpio es un único número (`^-?\d+(\.\d+)?$` o terminado en `°` sin segundo número), tratarlo como **rumbo** (0–360°), NUNCA como coordenada.
+       2. Solo si contiene dos componentes claramente separados (coma, espacio, `;`, o formato DMS/DDM con `N/S/E/O/W`) y `parsearCoords(...)` devuelve `{ lat, lon }` válidos (`-90..90`, `-180..180`), tratarlo como **coordenada**.
+     * Mostrar un indicador visual en tiempo real bajo el input (`"Detectado: Rumbo 245°"` vs `"Detectado: Coordenada 39.46990°, -0.37630°"`) y un campo opcional para el nombre del waypoint cuando se detecte coordenada.
+  c) Acciones Guardar y Aplicar cuando se detectan coordenadas:
+     * **Botón Guardar** (visible/habilitado cuando hay coordenada válida): llama a `crearWaypoint` del store (`useNavegacionStore`) para persistirlo en IndexedDB (carpeta `WKF Waypoints`, opcionalmente permitiendo editar nombre) y muestra aviso de confirmación; si se desea, puede dejarlo marcado en el mapa.
+     * **Botón Aplicar** en modo coordenada:
+       - Opción limpia A: ampliar `DestinoNavegacion` en `NavegarScreen.tsx` (y `NavegacionScreen.tsx` si se persiste en sessionStorage) con `{ tipo: 'manual-coords'; lat: number; lon: number; nombre?: string }` — así se dibuja el marcador temporal en el mapa, la línea guía, distancia, rumbo a seguir y ETA sin ensuciar la lista de waypoints guardados si el usuario solo quería ir sin guardar.
+       - Opción B: crear un waypoint normal automáticamente al aplicar, o crear temporal y permitir guardarlo luego. (La Opción A respeta literalmente "marcará esa ubicación como si de un waypoint se tratase y podrá guardarlo o navegar hasta él con solo pulsar aplicar").
+     * En modo rumbo: mantener intacto el comportamiento actual de `handleAplicarModoManual` (incluyendo pedir proa si no hay brújula).
+
+------------------------------------------------------------------------
+
+[PENDIENTE] 8. Waypoints dinámicos y rastreo en tiempo real por código de sesión
+-Way poins dinamicos. quiero añadir esta funcionalidad a WKF
+	Proyecto: Sistema de Waypoints Dinámicos y Rastreo en Tiempo Real por Código de Sesión (Entornos Náuticos / Kayaks).
+
+  1. Requisito de Arquitectura y Alojamiento (Hosting)
+   * Backend Persistente Obligatorio: Debido a la necesidad de mantener conexiones en tiempo real (WebSockets / SSE) y coordinar sesiones activas entre múltiples
+     dispositivos móviles con datos 4G/5G, no es suficiente con un alojamiento estático (tipo GitHub Pages) ni puramente serverless sin estado (como funciones simples
+     de Vercel).
+   * Infraestructura Requerida:
+       * Backend: Node.js (Express + Socket.io) o Python (FastAPI + WebSockets) desplegado en un servicio con soporte para conexiones persistentes (ej. Railway, Render,
+         Fly.io o un VPS privado).
+       * Frontend (App / PWA): Puede alojarse en Vercel o Netlify, configurado para conectar sus sockets/peticiones al endpoint del servidor backend persistente.
+       * Base de datos / Almacenamiento: Redis o caché en memoria con expiración automática (TTL) para los tokens de sesión.
+
+  2. Especificación del Backend (Servidor en la Nube)
+   * Endpoints REST:
+       * POST /api/sessions/create: Genera un token alfanumérico único (ej. KAYAK-9182), establece un TTL (ej. 6 horas) y almacena la sesión.
+       * POST /api/sessions/{code}/location: Recibe y actualiza la posición del emisor (lat, lon, speed, heading, timestamp, battery).
+   * Capa de Tiempo Real (WebSockets):
+       * Cada cliente (emisor o receptor) se une a una "sala" (room) identificada por el {code} de la sesión.
+       * Cuando el emisor envía su nueva ubicación, el servidor la emite inmediatamente a todos los receptores conectados a esa misma sala.
+
+  3. Especificación del Cliente (App Móvil / Web App)
+   * Modo Emisor (Guía / Kayakista):
+       * Captura continua de GPS (watchPosition de alta precisión).
+       * Envío periódico de coordenadas al servidor (vía HTTP POST o Socket).
+       * Generación y visualización del código de sesión para compartir con el grupo.
+   * Modo Receptor (Equipo / Seguidores):
+       * Pantalla de ingreso de código.
+       * Mapa interactivo (Leaflet o Mapbox) con renderizado de los waypoints dinámicos.
+       * Cálculo de distancia relativa y rumbo respecto al emisor en tiempo real.
+
+  Notas de implementación (Paso 8):
+  a) Estructura de proyecto recomendada:
+     * Crear una carpeta separada `server/` (p. ej. Node.js + Express/Fastify + `socket.io` o `ws`, con caché en memoria con limpieza por TTL o Redis si escala) para desplegar independientemente en Railway/Render/Fly.io/VPS, dejando la app Vite/Vercel intacta.
+     * En el cliente, añadir variable de entorno `VITE_LIVE_SERVER_URL` (HTTPS/WSS obligatorio en producción para que funcione dentro de PWA y Capacitor Android).
+     * Configurar CORS en el backend para aceptar el origen de Vercel, `http://localhost` y `capacitor://localhost` (APK Android).
+  b) Seguridad mínima y gestión de sesiones:
+     * Al crear sesión (`POST /api/sessions/create`), devolver `{ code, emitterSecret, expiresAt }`: el `code` (ej. `KAYAK-9182`) se comparte con el grupo para leer, y `emitterSecret` (guardado en `sessionStorage`/`localStorage` del guía) autoriza el envío de posición para que un receptor no pueda suplantar al guía.
+     * Añadir `GET /api/sessions/{code}` para validar si la sesión existe y obtener la última posición conocida al instante al unirse (sin esperar al siguiente tick del emisor).
+     * Rate-limit por IP/sesión y TTL automático (ej. 6 h) + botón "Finalizar sesión" (`DELETE /api/sessions/{code}`).
+  c) Integración en la app WKF existente:
+     * Módulo cliente `src/lib/navegacion/live-session.ts`: cliente REST + WebSocket con reconexión automática (`backoff`) y envío throttled (cada 3–5 s o si el desplazamiento > X metros) para ahorrar batería y datos en 4G/5G.
+     * **Modo Emisor**: reutilizar el stream GPS de `src/lib/navegacion/gps.ts` (y el servicio de segundo plano de Capacitor en `NavegarScreen.tsx` / `track-recorder.ts` si ya está activo, sin abrir un segundo `watchPosition` redundante); mostrar tarjeta/modal con código grande, botón copiar y botón compartir (`@capacitor/share` / Web Share).
+     * **Modo Receptor**: integrar el marcador dinámico del guía directamente sobre el mapa Leaflet ya existente en `src/screens/Navegacion/NavegarScreen.tsx` (sin añadir Mapbox), usando un nuevo tipo de `DestinoNavegacion` (ej. `{ tipo: 'dinamico'; code: string; nombre?: string }`) o estado dedicado de waypoint dinámico.
+     * Reutilizar `src/lib/navegacion/bearing.ts` para recalcular distancia y rumbo al emisor en cada actualización recibida por WebSocket, además de mostrar edad del último ping (`"hace 4 s"`), velocidad y nivel de batería del emisor si está disponible.
+
+Hay mas, pero eso ya lo iremos viendo.

@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import {
   useNavegacionStore,
   esCajaSistema,
+  esDestinoCajaValido,
   WKF_WAYPOINTS_ID,
   WKF_RUTAS_ID,
   WKF_FAV_ID,
@@ -102,6 +103,13 @@ function cajaDeElemento(el: ElementoLista): string | null {
   return null;
 }
 
+function claveElementoLista(el: ElementoLista): string {
+  if (el.tipo === 'elemento-capa') {
+    return `elemento-capa:${el.bloqueId}:${el.capaId}:${el.ref.id}`;
+  }
+  return `${el.tipo}:${el.ref.id}`;
+}
+
 function etiquetaTipo(tipo: TipoElementoLista): string {
   switch (tipo) {
     case 'waypoint':
@@ -170,6 +178,28 @@ function claveOrdenElemento(
   const creadoEn = (el.ref as { creadoEn?: number }).creadoEn ?? base;
   return creadoEn + contador;
 }
+
+const CheckboxMulti: React.FC<{ marcado: boolean }> = ({ marcado }) => (
+  <span
+    aria-hidden="true"
+    style={{
+      width: 18,
+      height: 18,
+      borderRadius: 4,
+      border: `1.5px solid ${marcado ? 'var(--accent)' : 'var(--border)'}`,
+      backgroundColor: marcado ? 'var(--accent)' : 'transparent',
+      color: '#06130c',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontSize: '0.72rem',
+      fontWeight: 800,
+      flexShrink: 0,
+    }}
+  >
+    {marcado ? '✓' : ''}
+  </span>
+);
 
 interface ModalWkfProps {
   titulo: string;
@@ -299,6 +329,37 @@ const ModalColor: React.FC<ModalColorProps> = ({
   </ModalWkf>
 );
 
+type EstadoTri = 'todas' | 'mixta' | 'ninguna';
+
+const BadgeFondo: React.FC<{ estado: EstadoTri }> = ({ estado }) => {
+  if (estado === 'todas') return null;
+  const parcial = estado === 'mixta';
+  return (
+    <span
+      title={
+        parcial
+          ? 'Contiene elementos no clicables (fondo del mapa)'
+          : 'No clicable en el mapa (parte del fondo)'
+      }
+      style={{
+        fontSize: '0.6rem',
+        fontWeight: 700,
+        letterSpacing: '0.03em',
+        textTransform: 'uppercase',
+        padding: '2px 5px',
+        borderRadius: 4,
+        border: '1px solid var(--verdict-aceptable)',
+        backgroundColor: 'rgba(255, 184, 0, 0.14)',
+        color: 'var(--verdict-aceptable)',
+        flexShrink: 0,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {parcial ? '🔒 Parcial' : '🔒 Fondo'}
+    </span>
+  );
+};
+
 export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
   onNavegar,
   onVerTrackEnMapa,
@@ -332,6 +393,12 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
   const alternarFavoritoElemento = useNavegacionStore((s) => s.alternarFavoritoElemento);
   const alternarVisibilidadCapa = useNavegacionStore((s) => s.alternarVisibilidadCapa);
   const alternarVisibilidadBloque = useNavegacionStore((s) => s.alternarVisibilidadBloque);
+  const alternarClicableWaypoint = useNavegacionStore((s) => s.alternarClicableWaypoint);
+  const alternarClicableTrack = useNavegacionStore((s) => s.alternarClicableTrack);
+  const alternarClicableElemento = useNavegacionStore((s) => s.alternarClicableElemento);
+  const alternarClicableCapa = useNavegacionStore((s) => s.alternarClicableCapa);
+  const alternarClicableBloque = useNavegacionStore((s) => s.alternarClicableBloque);
+  const establecerClicableLote = useNavegacionStore((s) => s.establecerClicableLote);
 
   const actualizarWaypoint = useNavegacionStore((s) => s.actualizarWaypoint);
   const actualizarRuta = useNavegacionStore((s) => s.actualizarRuta);
@@ -359,7 +426,10 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
   const moverArriba = useNavegacionStore((s) => s.moverArriba);
   const moverAbajo = useNavegacionStore((s) => s.moverAbajo);
   const moverElementoACaja = useNavegacionStore((s) => s.moverElementoACaja);
+  const moverElementosACajaLote = useNavegacionStore((s) => s.moverElementosACajaLote);
   const moverElementoCapa = useNavegacionStore((s) => s.moverElementoCapa);
+  const moverElementosCapaLote = useNavegacionStore((s) => s.moverElementosCapaLote);
+  const crearCapaEnBloque = useNavegacionStore((s) => s.crearCapaEnBloque);
 
   const borrarWaypoint = useNavegacionStore((s) => s.borrarWaypoint);
   const borrarRuta = useNavegacionStore((s) => s.borrarRuta);
@@ -404,6 +474,20 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
   const [moviendo, setMoviendo] = useState<ElementoLista | null>(null);
   const [duplicando, setDuplicando] = useState<ElementoLista | null>(null);
   const [moviendoCapa, setMoviendoCapa] = useState<ElementoLista | null>(null);
+  const [modoMulti, setModoMulti] = useState(false);
+  const [seleccionMulti, setSeleccionMulti] = useState<Record<string, ElementoLista>>({});
+  const [moviendoLote, setMoviendoLote] = useState<ElementoLista[] | null>(null);
+  const [moviendoCapaLote, setMoviendoCapaLote] = useState<ElementoLista[] | null>(null);
+  const [moverCajaNavId, setMoverCajaNavId] = useState<string | null>(null);
+  const [creandoCarpetaEnMover, setCreandoCarpetaEnMover] = useState(false);
+  const [nombreCarpetaEnMover, setNombreCarpetaEnMover] = useState('');
+  const [moverBloqueNavId, setMoverBloqueNavId] = useState<string | null>(null);
+  const [moverCapaNavId, setMoverCapaNavId] = useState<string | null>(null);
+  const [creandoCapaEnMover, setCreandoCapaEnMover] = useState(false);
+  const [nombreCapaEnMover, setNombreCapaEnMover] = useState('');
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const ignorarClickRef = useRef(false);
 
   const [borradoCaja, setBorradoCaja] = useState<Carpeta | null>(null);
   const [borradoBloque, setBorradoBloque] = useState<BloqueCapas | null>(null);
@@ -637,6 +721,65 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
   const visibilidadCapa = (bloque: BloqueCapas, capa: Capa): boolean =>
     capa.visible;
 
+  const clicableElemento = (el: ElementoLista): boolean => {
+    if (el.tipo === 'ruta') return false;
+    if (el.tipo === 'elemento-capa') {
+      const bloque = bloquesCapas.find((b) => b.id === el.bloqueId);
+      const capa = bloque?.capas.find((c) => c.id === el.capaId);
+      return (capa?.clicable ?? true) !== false && (el.ref.clicable ?? true) !== false;
+    }
+    return ((el.ref as { clicable?: boolean }).clicable ?? true) !== false;
+  };
+
+  const clicableCapa = (capa: Capa): EstadoTri => {
+    if (capa.elementos.length === 0) {
+      return (capa.clicable ?? true) !== false ? 'todas' : 'ninguna';
+    }
+    let clicables = 0;
+    for (const el of capa.elementos) {
+      if ((capa.clicable ?? true) !== false && (el.clicable ?? true) !== false) {
+        clicables++;
+      }
+    }
+    if (clicables === 0) return 'ninguna';
+    if (clicables === capa.elementos.length) return 'todas';
+    return 'mixta';
+  };
+
+  const clicableBloque = (bloque: BloqueCapas): EstadoTri => {
+    const totalEls = bloque.capas.reduce((acc, c) => acc + c.elementos.length, 0);
+    if (totalEls === 0) {
+      if (bloque.capas.length === 0) return 'todas';
+      const n = bloque.capas.filter((c) => (c.clicable ?? true) !== false).length;
+      if (n === 0) return 'ninguna';
+      if (n === bloque.capas.length) return 'todas';
+      return 'mixta';
+    }
+    let clicables = 0;
+    for (const c of bloque.capas) {
+      for (const el of c.elementos) {
+        if ((c.clicable ?? true) !== false && (el.clicable ?? true) !== false) {
+          clicables++;
+        }
+      }
+    }
+    if (clicables === 0) return 'ninguna';
+    if (clicables === totalEls) return 'todas';
+    return 'mixta';
+  };
+
+  const clicableCarpeta = (caja: CajaVista): EstadoTri => {
+    const elegibles = caja.elementos.filter((e) => e.tipo !== 'ruta');
+    if (elegibles.length === 0) return 'todas';
+    let clicables = 0;
+    for (const el of elegibles) {
+      if (clicableElemento(el)) clicables++;
+    }
+    if (clicables === 0) return 'ninguna';
+    if (clicables === elegibles.length) return 'todas';
+    return 'mixta';
+  };
+
   // ─── Helpers elementos ───────────────────────────────────────────────
   const visibleElemento = (el: ElementoLista): boolean => {
     if (el.tipo === 'elemento-capa') return el.ref.visible ?? true;
@@ -819,6 +962,184 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     );
   };
 
+  const listaSeleccionMulti = useMemo(
+    () => Object.values(seleccionMulti),
+    [seleccionMulti]
+  );
+  const cantidadMulti = listaSeleccionMulti.length;
+
+  const tipoLoteMulti: 'ninguno' | 'caja' | 'capa' | 'mixto' = useMemo(() => {
+    if (listaSeleccionMulti.length === 0) return 'ninguno';
+    const hayCapa = listaSeleccionMulti.some((e) => e.tipo === 'elemento-capa');
+    const hayCaja = listaSeleccionMulti.some((e) => e.tipo !== 'elemento-capa');
+    if (hayCapa && hayCaja) return 'mixto';
+    return hayCapa ? 'capa' : 'caja';
+  }, [listaSeleccionMulti]);
+
+  const estaMarcadoMulti = (el: ElementoLista): boolean =>
+    Boolean(seleccionMulti[claveElementoLista(el)]);
+
+  const alternarMarcadoMulti = (el: ElementoLista) => {
+    const clave = claveElementoLista(el);
+    setSeleccionMulti((prev) => {
+      const next = { ...prev };
+      if (next[clave]) delete next[clave];
+      else next[clave] = el;
+      return next;
+    });
+  };
+
+  const activarModoMulti = () => {
+    setSeleccion({ tipo: 'ninguna' });
+    setModoMulti(true);
+  };
+
+  const salirModoMulti = () => {
+    setModoMulti(false);
+    setSeleccionMulti({});
+  };
+
+  const seleccionarTodosEnLista = (elementos: ElementoLista[]) => {
+    if (elementos.length === 0) return;
+    setSeleccionMulti((prev) => {
+      const todosMarcados = elementos.every(
+        (el) => Boolean(prev[claveElementoLista(el)])
+      );
+      const next = { ...prev };
+      if (todosMarcados) {
+        for (const el of elementos) delete next[claveElementoLista(el)];
+      } else {
+        for (const el of elementos) next[claveElementoLista(el)] = el;
+      }
+      return next;
+    });
+  };
+
+  const seleccionarTodosAbiertos = () => {
+    const visibles: ElementoLista[] = [];
+    for (const caja of cajas) {
+      if (!caja.esBloque) {
+        if (abiertos.has(`caja:${caja.id}`)) {
+          visibles.push(...caja.elementos);
+        }
+      } else if (abiertos.has(`bloque:${caja.id}`)) {
+        const b = bloquesCapas.find((bl) => bl.id === caja.id);
+        if (b) {
+          for (const cp of b.capas) {
+            if (abiertos.has(`capa:${b.id}:${cp.id}`)) {
+              for (const el of cp.elementos) {
+                visibles.push({
+                  tipo: 'elemento-capa',
+                  ref: el,
+                  bloqueId: b.id,
+                  capaId: cp.id,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+    if (visibles.length === 0) {
+      mostrarAviso('Abre una carpeta o capa para seleccionar sus elementos.');
+      return;
+    }
+    seleccionarTodosEnLista(visibles);
+  };
+
+  const limpiarTimerPulsacion = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+  };
+
+  const handlersPulsacionLarga = (el: ElementoLista) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      limpiarTimerPulsacion();
+      longPressOriginRef.current = { x: e.clientX, y: e.clientY };
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTimerRef.current = null;
+        ignorarClickRef.current = true;
+        setSeleccion({ tipo: 'ninguna' });
+        setModoMulti(true);
+        const clave = claveElementoLista(el);
+        setSeleccionMulti((prev) => ({ ...prev, [clave]: el }));
+      }, 450);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!longPressOriginRef.current || longPressTimerRef.current === null) return;
+      const dx = e.clientX - longPressOriginRef.current.x;
+      const dy = e.clientY - longPressOriginRef.current.y;
+      if (Math.hypot(dx, dy) > 10) {
+        limpiarTimerPulsacion();
+      }
+    },
+    onPointerUp: () => limpiarTimerPulsacion(),
+    onPointerCancel: () => limpiarTimerPulsacion(),
+  });
+
+  const manejarClickElemento = (el: ElementoLista) => {
+    if (ignorarClickRef.current) {
+      ignorarClickRef.current = false;
+      return;
+    }
+    if (modoMulti) {
+      alternarMarcadoMulti(el);
+      return;
+    }
+    seleccionarElemento(el);
+  };
+
+  const accionMoverMulti = () => {
+    if (cantidadMulti === 0) return;
+    if (tipoLoteMulti === 'mixto') {
+      setError('Selecciona elementos de carpeta o elementos de capa por separado para moverlos.');
+      return;
+    }
+    setError(null);
+    if (tipoLoteMulti === 'capa') {
+      setMoviendoCapaLote(listaSeleccionMulti);
+    } else {
+      setMoviendoLote(listaSeleccionMulti);
+    }
+  };
+
+  const elegiblesClicableMulti = useMemo(
+    () => listaSeleccionMulti.filter((el) => el.tipo !== 'ruta'),
+    [listaSeleccionMulti]
+  );
+  const hayNoClicableMulti = useMemo(
+    () => elegiblesClicableMulti.some((el) => !clicableElemento(el)),
+    [elegiblesClicableMulti, bloquesCapas]
+  );
+
+  const accionClicableMulti = async () => {
+    if (elegiblesClicableMulti.length === 0) return;
+    const objetivo = hayNoClicableMulti;
+    const payload = elegiblesClicableMulti.map((el) =>
+      el.tipo === 'elemento-capa'
+        ? {
+            tipo: 'elemento-capa' as const,
+            id: el.ref.id,
+            bloqueId: el.bloqueId,
+            capaId: el.capaId,
+          }
+        : {
+            tipo: el.tipo as 'waypoint' | 'track',
+            id: el.ref.id,
+          }
+    );
+    await establecerClicableLote(payload, objetivo);
+    mostrarAviso(
+      objetivo
+        ? `${payload.length} elemento(s) clicables en el mapa`
+        : `${payload.length} elemento(s) marcados como fondo (no clicables)`
+    );
+  };
+
   // ─── Handlers de acciones del encabezado ────────────────────────────
   const accionRenombrar = () => {
     if (seleccion.tipo === 'carpeta' && !seleccion.esSistema) {
@@ -871,6 +1192,75 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
         setColorTrackObj(el.ref);
       }
     }
+  };
+
+  const estadoClicableSeleccion: EstadoTri = useMemo(() => {
+    if (seleccion.tipo === 'bloque') {
+      const b = bloquesCapas.find((x) => x.id === seleccion.id);
+      return b ? clicableBloque(b) : 'todas';
+    }
+    if (seleccion.tipo === 'capa') {
+      const b = bloquesCapas.find((x) => x.id === seleccion.bloqueId);
+      const c = b?.capas.find((cp) => cp.id === seleccion.capaId);
+      return c ? clicableCapa(c) : 'todas';
+    }
+    if (seleccion.tipo === 'carpeta') {
+      const caja = cajas.find((c) => !c.esBloque && c.id === seleccion.id);
+      return caja ? clicableCarpeta(caja) : 'todas';
+    }
+    if (seleccion.tipo === 'elemento') {
+      return clicableElemento(seleccion.elemento) ? 'todas' : 'ninguna';
+    }
+    return 'todas';
+  }, [seleccion, bloquesCapas, cajas]);
+
+  const accionClicable = async () => {
+    const objetivo = estadoClicableSeleccion !== 'todas';
+    if (seleccion.tipo === 'bloque') {
+      await alternarClicableBloque(seleccion.id, objetivo);
+    } else if (seleccion.tipo === 'capa') {
+      await alternarClicableCapa(seleccion.bloqueId, seleccion.capaId, objetivo);
+    } else if (seleccion.tipo === 'carpeta') {
+      const caja = cajas.find((c) => !c.esBloque && c.id === seleccion.id);
+      if (!caja) return;
+      const items = caja.elementos
+        .filter((e) => e.tipo !== 'ruta')
+        .map((e) =>
+          e.tipo === 'elemento-capa'
+            ? {
+                tipo: 'elemento-capa' as const,
+                id: e.ref.id,
+                bloqueId: e.bloqueId,
+                capaId: e.capaId,
+              }
+            : { tipo: e.tipo as 'waypoint' | 'track', id: e.ref.id }
+        );
+      if (items.length === 0) return;
+      await establecerClicableLote(items, objetivo);
+    } else if (seleccion.tipo === 'elemento') {
+      const el = seleccion.elemento;
+      if (el.tipo === 'waypoint') {
+        await alternarClicableWaypoint(el.ref.id, objetivo);
+      } else if (el.tipo === 'track') {
+        await alternarClicableTrack(el.ref.id, objetivo);
+      } else if (el.tipo === 'elemento-capa') {
+        await alternarClicableElemento(
+          el.bloqueId,
+          el.capaId,
+          el.ref.id,
+          objetivo
+        );
+      } else {
+        return;
+      }
+    } else {
+      return;
+    }
+    mostrarAviso(
+      objetivo
+        ? 'Clicable en el mapa'
+        : 'Marcado como fondo (no clicable en el mapa)'
+    );
   };
 
   const accionSubir = () => {
@@ -1115,6 +1505,21 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
         seleccion.elemento.tipo === 'track'
       : false;
 
+  const puedeClicable =
+    !haySeleccion
+      ? false
+      : seleccion.tipo === 'bloque' || seleccion.tipo === 'capa'
+      ? true
+      : seleccion.tipo === 'carpeta'
+      ? Boolean(
+          cajas
+            .find((c) => !c.esBloque && c.id === seleccion.id)
+            ?.elementos.some((e) => e.tipo !== 'ruta')
+        )
+      : seleccion.tipo === 'elemento'
+      ? seleccion.elemento.tipo !== 'ruta'
+      : false;
+
   // ▲▼ activos siempre que haya selección de caja, capa o elemento.
   // En cajas de sistema no se mueve entre hermanas (no aplica).
   const puedeSubir =
@@ -1295,6 +1700,23 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     setNombreElementoEdit('');
   };
 
+  const cerrarModalMoverCaja = () => {
+    setMoviendo(null);
+    setMoviendoLote(null);
+    setMoverCajaNavId(null);
+    setCreandoCarpetaEnMover(false);
+    setNombreCarpetaEnMover('');
+  };
+
+  const cerrarModalMoverCapa = () => {
+    setMoviendoCapa(null);
+    setMoviendoCapaLote(null);
+    setMoverBloqueNavId(null);
+    setMoverCapaNavId(null);
+    setCreandoCapaEnMover(false);
+    setNombreCapaEnMover('');
+  };
+
   const confirmarMoverElemento = async (carpetaDestinoId: string) => {
     if (!moviendo) return;
     if (moviendo.tipo === 'waypoint') {
@@ -1304,7 +1726,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     } else if (moviendo.tipo === 'track') {
       await moverElementoACaja('track', moviendo.ref.id, carpetaDestinoId);
     }
-    setMoviendo(null);
+    cerrarModalMoverCaja();
     mostrarAviso('Movido.');
   };
 
@@ -1334,7 +1756,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
       origen.bloqueId === bloqueDestinoId &&
       origen.capaId === capaDestinoId
     ) {
-      setMoviendoCapa(null);
+      cerrarModalMoverCapa();
       return;
     }
     await moverElementoCapa(
@@ -1344,9 +1766,41 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
       bloqueDestinoId,
       capaDestinoId
     );
-    setMoviendoCapa(null);
+    cerrarModalMoverCapa();
     setSeleccion({ tipo: 'ninguna' });
     mostrarAviso('Elemento movido.');
+  };
+
+  const confirmarMoverLote = async (carpetaDestinoId: string) => {
+    if (!moviendoLote || moviendoLote.length === 0) return;
+    const items = moviendoLote
+      .filter(
+        (el): el is Extract<ElementoLista, { tipo: 'waypoint' | 'ruta' | 'track' }> =>
+          el.tipo === 'waypoint' || el.tipo === 'ruta' || el.tipo === 'track'
+      )
+      .map((el) => ({ tipo: el.tipo, id: el.ref.id }));
+    await moverElementosACajaLote(items, carpetaDestinoId);
+    cerrarModalMoverCaja();
+    salirModoMulti();
+    mostrarAviso(`${items.length} elemento(s) movido(s).`);
+  };
+
+  const confirmarMoverCapaLote = async (
+    bloqueDestinoId: string,
+    capaDestinoId: string
+  ) => {
+    if (!moviendoCapaLote || moviendoCapaLote.length === 0) return;
+    const items = moviendoCapaLote
+      .filter((el): el is Extract<ElementoLista, { tipo: 'elemento-capa' }> => el.tipo === 'elemento-capa')
+      .map((el) => ({
+        bloqueOrigenId: el.bloqueId,
+        capaOrigenId: el.capaId,
+        elementoId: el.ref.id,
+      }));
+    await moverElementosCapaLote(items, bloqueDestinoId, capaDestinoId);
+    cerrarModalMoverCapa();
+    salirModoMulti();
+    mostrarAviso(`${items.length} elemento(s) movido(s).`);
   };
 
   const confirmarBorrarCaja = async () => {
@@ -1400,21 +1854,6 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     justifyContent: 'center',
     minWidth: 38,
   });
-
-  const todasLasCapas = useMemo(() => {
-    const lista: Array<{ bloque: BloqueCapas; capa: Capa }> = [];
-    for (const b of bloquesCapas) {
-      const capas = b.capas.slice().sort((a, c) => {
-        const oa = a.orden ?? 0;
-        const oc = c.orden ?? 0;
-        return oa - oc;
-      });
-      for (const c of capas) {
-        lista.push({ bloque: b, capa: c });
-      }
-    }
-    return lista;
-  }, [bloquesCapas]);
 
   return (
     <div
@@ -1509,6 +1948,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
         style={{
           flexShrink: 0,
           display: 'flex',
+          alignItems: 'center',
           gap: 4,
           padding: '8px 14px',
           borderBottom: '1px solid var(--border)',
@@ -1516,15 +1956,160 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
           overflowX: 'auto',
         }}
       >
-        <button type="button" onClick={accionRenombrar} disabled={!puedeRenombrar} style={estiloBotonBarra(puedeRenombrar)}>✎</button>
-        <button type="button" onClick={accionColor} disabled={!puedeColor} style={estiloBotonBarra(puedeColor)}>🎨</button>
-        <button type="button" onClick={accionSubir} disabled={!puedeSubir} style={estiloBotonBarra(puedeSubir)}>▲</button>
-        <button type="button" onClick={accionBajar} disabled={!puedeBajar} style={estiloBotonBarra(puedeBajar)}>▼</button>
-        <button type="button" onClick={accionMover} disabled={!puedeMover} style={estiloBotonBarra(puedeMover)}>📁</button>
-        <button type="button" onClick={accionDuplicar} disabled={!puedeDuplicar} style={estiloBotonBarra(puedeDuplicar)}>📋</button>
-        <button type="button" onClick={accionConvertirEnPunto} disabled={!puedeConvertirEnSpot} title={puedeConvertirEnSpot ? 'Convertir en Punto de pesca' : 'Selecciona un waypoint o un punto de capa para convertir'} style={estiloBotonBarra(puedeConvertirEnSpot)}>📌</button>
-        <button type="button" onClick={accionExportar} disabled={!puedeExportar} style={estiloBotonBarra(puedeExportar)}>📤</button>
-        <button type="button" onClick={accionBorrar} disabled={!puedeBorrar} style={estiloBotonBarra(puedeBorrar)}>🗑</button>
+        {modoMulti ? (
+          <>
+            <span
+              style={{
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                color: cantidadMulti > 0 ? 'var(--accent)' : 'var(--text-dim)',
+                padding: '4px 8px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {cantidadMulti} sel.
+            </span>
+            <button
+              type="button"
+              onClick={seleccionarTodosAbiertos}
+              title="Seleccionar todo en carpetas y capas abiertas"
+              style={{
+                padding: '6px 10px',
+                borderRadius: 6,
+                border: '1px solid var(--border)',
+                backgroundColor: 'var(--bg)',
+                color: 'var(--text)',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              onClick={accionMoverMulti}
+              disabled={cantidadMulti === 0}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: `1px solid ${cantidadMulti > 0 ? 'var(--accent)' : 'var(--border)'}`,
+                backgroundColor: cantidadMulti > 0 ? 'rgba(0, 229, 106, 0.15)' : 'var(--bg)',
+                color: cantidadMulti > 0 ? 'var(--accent)' : 'var(--text-dim)',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: cantidadMulti > 0 ? 'pointer' : 'not-allowed',
+                opacity: cantidadMulti > 0 ? 1 : 0.5,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              📁 Mover
+            </button>
+            <button
+              type="button"
+              onClick={() => void accionClicableMulti()}
+              disabled={elegiblesClicableMulti.length === 0}
+              title={
+                hayNoClicableMulti
+                  ? 'Hacer clicables en el mapa'
+                  : 'Marcar como fondo (no clicables en el mapa)'
+              }
+              style={{
+                padding: '6px 10px',
+                borderRadius: 6,
+                border: `1px solid ${
+                  elegiblesClicableMulti.length === 0
+                    ? 'var(--border)'
+                    : hayNoClicableMulti
+                    ? 'var(--accent)'
+                    : 'var(--verdict-aceptable)'
+                }`,
+                backgroundColor:
+                  elegiblesClicableMulti.length === 0
+                    ? 'var(--bg)'
+                    : hayNoClicableMulti
+                    ? 'rgba(0, 229, 106, 0.15)'
+                    : 'rgba(255, 184, 0, 0.15)',
+                color:
+                  elegiblesClicableMulti.length === 0
+                    ? 'var(--text-dim)'
+                    : hayNoClicableMulti
+                    ? 'var(--accent)'
+                    : 'var(--verdict-aceptable)',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: elegiblesClicableMulti.length > 0 ? 'pointer' : 'not-allowed',
+                opacity: elegiblesClicableMulti.length > 0 ? 1 : 0.5,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {hayNoClicableMulti ? '🔓 Clicable' : '🔒 Fondo'}
+            </button>
+            <button
+              type="button"
+              onClick={salirModoMulti}
+              style={{
+                marginLeft: 'auto',
+                padding: '6px 10px',
+                borderRadius: 6,
+                border: '1px solid var(--border)',
+                backgroundColor: 'transparent',
+                color: 'var(--text)',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={accionRenombrar} disabled={!puedeRenombrar} style={estiloBotonBarra(puedeRenombrar)}>✎</button>
+            <button type="button" onClick={accionColor} disabled={!puedeColor} style={estiloBotonBarra(puedeColor)}>🎨</button>
+            <button
+              type="button"
+              onClick={() => void accionClicable()}
+              disabled={!puedeClicable}
+              title={
+                !puedeClicable
+                  ? 'Selecciona un archivo, capa, waypoint, track o elemento para hacerlo no clicable'
+                  : estadoClicableSeleccion === 'todas'
+                  ? 'Marcar como fondo (no clicable en el mapa)'
+                  : 'Permitir clicar en el mapa'
+              }
+              style={
+                puedeClicable && estadoClicableSeleccion !== 'todas'
+                  ? {
+                      ...estiloBotonBarra(true),
+                      border: '1px solid var(--verdict-aceptable)',
+                      backgroundColor: 'rgba(255, 184, 0, 0.18)',
+                      color: 'var(--verdict-aceptable)',
+                    }
+                  : estiloBotonBarra(puedeClicable)
+              }
+            >
+              {puedeClicable && estadoClicableSeleccion !== 'todas' ? '🔒' : '🔓'}
+            </button>
+            <button type="button" onClick={accionSubir} disabled={!puedeSubir} style={estiloBotonBarra(puedeSubir)}>▲</button>
+            <button type="button" onClick={accionBajar} disabled={!puedeBajar} style={estiloBotonBarra(puedeBajar)}>▼</button>
+            <button type="button" onClick={accionMover} disabled={!puedeMover} style={estiloBotonBarra(puedeMover)}>📁</button>
+            <button type="button" onClick={accionDuplicar} disabled={!puedeDuplicar} style={estiloBotonBarra(puedeDuplicar)}>📋</button>
+            <button type="button" onClick={accionConvertirEnPunto} disabled={!puedeConvertirEnSpot} title={puedeConvertirEnSpot ? 'Convertir en Punto de pesca' : 'Selecciona un waypoint o un punto de capa para convertir'} style={estiloBotonBarra(puedeConvertirEnSpot)}>📌</button>
+            <button type="button" onClick={accionExportar} disabled={!puedeExportar} style={estiloBotonBarra(puedeExportar)}>📤</button>
+            <button type="button" onClick={accionBorrar} disabled={!puedeBorrar} style={estiloBotonBarra(puedeBorrar)}>🗑</button>
+            <button
+              type="button"
+              onClick={activarModoMulti}
+              title="Selección múltiple"
+              style={{ ...estiloBotonBarra(true), marginLeft: 'auto' }}
+            >
+              ☑
+            </button>
+          </>
+        )}
       </div>
 
       {error && (
@@ -1630,6 +2215,13 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                       >
                         {caja.nombre}
                       </span>
+                      <BadgeFondo
+                        estado={
+                          esBloque && bloque
+                            ? clicableBloque(bloque)
+                            : clicableCarpeta(caja)
+                        }
+                      />
                     </div>
                     <button
                       type="button"
@@ -1727,6 +2319,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                                   >
                                     {capa.nombre}
                                   </span>
+                                  <BadgeFondo estado={clicableCapa(capa)} />
                                 </div>
                                 <button
                                   type="button"
@@ -1750,18 +2343,21 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                                     capaId: capa.id,
                                   };
                                   const elSel = esSeleccionElemento(listaEl);
+                                  const marcadoMulti = modoMulti && estaMarcadoMulti(listaEl);
+                                  const resaltado = modoMulti ? marcadoMulti : elSel;
                                   const colorEf = colorEfectivoElemento(bloque, capa, el);
                                   const visible = el.visible ?? true;
                                   const favorito = el.favorito ?? false;
                                   return (
                                     <div
                                       key={`${capa.id}-${el.id}`}
-                                      onClick={() => seleccionarElemento(listaEl)}
+                                      onClick={() => manejarClickElemento(listaEl)}
+                                      {...handlersPulsacionLarga(listaEl)}
                                       style={{
                                         display: 'flex',
                                         alignItems: 'stretch',
-                                        backgroundColor: elSel ? 'rgba(0,229,106,0.10)' : 'var(--surface)',
-                                        border: `1px solid ${elSel ? 'var(--accent)' : 'var(--border)'}`,
+                                        backgroundColor: resaltado ? 'rgba(0,229,106,0.10)' : 'var(--surface)',
+                                        border: `1px solid ${resaltado ? 'var(--accent)' : 'var(--border)'}`,
                                         borderRadius: 6,
                                         overflow: 'hidden',
                                         marginLeft: 8,
@@ -1778,6 +2374,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                                           gap: 8,
                                         }}
                                       >
+                                        {modoMulti && <CheckboxMulti marcado={marcadoMulti} />}
                                         <span
                                           style={{
                                             width: 10,
@@ -1813,6 +2410,14 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                                         >
                                           {el.tipo}
                                         </span>
+                                        <BadgeFondo
+                                          estado={
+                                            (capa.clicable ?? true) !== false &&
+                                            (el.clicable ?? true) !== false
+                                              ? 'todas'
+                                              : 'ninguna'
+                                          }
+                                        />
                                       </div>
                                       <button
                                         type="button"
@@ -1871,16 +2476,19 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                         const favorito = favoritoElemento(el);
                         const color = colorElementoLista(el);
                         const elSel = esSeleccionElemento(el);
+                        const marcadoMulti = modoMulti && estaMarcadoMulti(el);
+                        const resaltado = modoMulti ? marcadoMulti : elSel;
                         const key = `${el.tipo}-${(el.ref as { id: string }).id}-${idx}`;
                         return (
                           <div
                             key={key}
-                            onClick={() => seleccionarElemento(el)}
+                            onClick={() => manejarClickElemento(el)}
+                            {...handlersPulsacionLarga(el)}
                             style={{
                               display: 'flex',
                               alignItems: 'stretch',
-                              backgroundColor: elSel ? 'rgba(0,229,106,0.10)' : 'var(--surface)',
-                              border: `1px solid ${elSel ? 'var(--accent)' : 'var(--border)'}`,
+                              backgroundColor: resaltado ? 'rgba(0,229,106,0.10)' : 'var(--surface)',
+                              border: `1px solid ${resaltado ? 'var(--accent)' : 'var(--border)'}`,
                               borderRadius: 8,
                               overflow: 'hidden',
                               cursor: 'pointer',
@@ -1896,6 +2504,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                                 gap: 8,
                               }}
                             >
+                              {modoMulti && <CheckboxMulti marcado={marcadoMulti} />}
                               <span
                                 style={{
                                   width: 10,
@@ -1920,6 +2529,11 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                               >
                                 {nombre}
                               </span>
+                              {el.tipo !== 'ruta' && (
+                                <BadgeFondo
+                                  estado={clicableElemento(el) ? 'todas' : 'ninguna'}
+                                />
+                              )}
                             </div>
                             <button
                               type="button"
@@ -2164,29 +2778,254 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
         </ModalWkf>
       )}
 
-      {moviendo && (
-        <ModalWkf titulo="Mover a..." onCerrar={() => setMoviendo(null)}>
-          <p style={{ margin: '0 0 14px 0', fontSize: '0.82rem', color: 'var(--text-dim)', lineHeight: 1.4 }}>
-            Selecciona la caja o carpeta de destino para "{nombreElemento(moviendo)}":
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto', marginBottom: 16 }}>
-            {carpetas.filter((c) => !esCajaSistema(c.id)).map((c) => (
+      {(moviendo || moviendoLote) && (() => {
+        const esLote = Boolean(moviendoLote);
+        const itemsCaja = (moviendoLote ?? (moviendo ? [moviendo] : [])).filter(
+          (el): el is Extract<ElementoLista, { tipo: 'waypoint' | 'ruta' | 'track' }> =>
+            el.tipo === 'waypoint' || el.tipo === 'ruta' || el.tipo === 'track'
+        );
+        const destinos = [
+          { id: WKF_WAYPOINTS_ID, nombre: 'WKF Waypoints', color: '#00e56a' },
+          { id: WKF_RUTAS_ID, nombre: 'WKF Rutas', color: '#00b8ff' },
+          ...carpetas
+            .filter((c) => !esCajaSistema(c.id))
+            .map((c) => ({ id: c.id, nombre: c.nombre, color: c.color || '#888' })),
+        ].filter(
+          (d) =>
+            itemsCaja.length > 0 &&
+            itemsCaja.every((el) => esDestinoCajaValido(el.tipo, d.id))
+        );
+        const carpetaDeElemento = (
+          el: Extract<ElementoLista, { tipo: 'waypoint' | 'ruta' | 'track' }>
+        ) =>
+          (el.ref as { carpetaId?: string }).carpetaId ||
+          (el.tipo === 'waypoint' ? WKF_WAYPOINTS_ID : WKF_RUTAS_ID);
+        const destinoActual = destinos.find((d) => d.id === moverCajaNavId) ?? null;
+        const cajaVistaActual = destinoActual
+          ? cajas.find((c) => c.id === destinoActual.id) ?? null
+          : null;
+        const todosYaAqui =
+          Boolean(destinoActual) &&
+          itemsCaja.length > 0 &&
+          itemsCaja.every((el) => carpetaDeElemento(el) === destinoActual!.id);
+        const puedeMoverAqui = Boolean(destinoActual) && !todosYaAqui;
+
+        const confirmarCrearCarpetaEnMover = async () => {
+          const limpio = nombreCarpetaEnMover.trim();
+          if (!limpio) return;
+          const nueva = await crearCarpeta(limpio);
+          setNombreCarpetaEnMover('');
+          setCreandoCarpetaEnMover(false);
+          setMoverCajaNavId(nueva.id);
+        };
+
+        return (
+          <ModalWkf
+            titulo={esLote ? `Mover ${itemsCaja.length} elemento(s)` : `Mover "${moviendo ? nombreElemento(moviendo) : ''}"`}
+            onCerrar={cerrarModalMoverCaja}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 12, fontSize: '0.78rem' }}>
               <button
-                key={c.id}
                 type="button"
-                onClick={() => void confirmarMoverElemento(c.id)}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', backgroundColor: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', cursor: 'pointer', textAlign: 'left' }}
+                onClick={() => setMoverCajaNavId(null)}
+                disabled={!destinoActual}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: destinoActual ? 'var(--accent)' : 'var(--text)',
+                  fontWeight: 700,
+                  cursor: destinoActual ? 'pointer' : 'default',
+                }}
               >
-                <span style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: c.color || '#888', flexShrink: 0 }} />
-                <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>{c.nombre}</span>
+                Carpetas
               </button>
-            ))}
-          </div>
-          <button type="button" onClick={() => setMoviendo(null)} style={{ width: '100%', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text)', fontSize: '0.85rem', cursor: 'pointer' }}>
-            Cancelar
-          </button>
-        </ModalWkf>
-      )}
+              {destinoActual && (
+                <>
+                  <span style={{ color: 'var(--text-dim)' }}>›</span>
+                  <span style={{ color: 'var(--text)', fontWeight: 700 }}>{destinoActual.nombre}</span>
+                </>
+              )}
+            </div>
+
+            {!destinoActual ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto', marginBottom: 14 }}>
+                {destinos.map((c) => {
+                  const numEls = cajas.find((cx) => cx.id === c.id)?.elementos.length ?? 0;
+                  const yaTodos =
+                    itemsCaja.length > 0 &&
+                    itemsCaja.every((el) => carpetaDeElemento(el) === c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setCreandoCarpetaEnMover(false);
+                        setMoverCajaNavId(c.id);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '10px 12px',
+                        backgroundColor: 'var(--bg)',
+                        border: '1px solid var(--border)',
+                        borderRadius: 8,
+                        color: 'var(--text)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: c.color, flexShrink: 0 }} />
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {c.nombre}
+                        </span>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+                          {numEls} elemento(s){yaTodos ? ' · ubicación actual' : ''}
+                        </span>
+                      </span>
+                      <span style={{ color: 'var(--text-dim)', fontSize: '0.95rem' }}>›</span>
+                    </button>
+                  );
+                })}
+
+                {creandoCarpetaEnMover ? (
+                  <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                    <input
+                      type="text"
+                      value={nombreCarpetaEnMover}
+                      onChange={(e) => setNombreCarpetaEnMover(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void confirmarCrearCarpetaEnMover();
+                      }}
+                      placeholder="Nombre de la nueva carpeta"
+                      autoFocus
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid var(--accent)',
+                        backgroundColor: 'var(--bg)',
+                        color: 'var(--text)',
+                        fontSize: '0.85rem',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void confirmarCrearCarpetaEnMover()}
+                      disabled={!nombreCarpetaEnMover.trim()}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid var(--accent)',
+                        backgroundColor: 'var(--accent)',
+                        color: '#06130c',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: nombreCarpetaEnMover.trim() ? 'pointer' : 'not-allowed',
+                        opacity: nombreCarpetaEnMover.trim() ? 1 : 0.5,
+                      }}
+                    >
+                      Crear
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCreandoCarpetaEnMover(true)}
+                    style={{
+                      marginTop: 4,
+                      padding: '9px 12px',
+                      borderRadius: 8,
+                      border: '1px dashed var(--accent)',
+                      backgroundColor: 'rgba(0, 229, 106, 0.06)',
+                      color: 'var(--accent)',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    + Nueva carpeta
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', backgroundColor: 'var(--bg)', marginBottom: 8, maxHeight: 200, overflowY: 'auto' }}>
+                  {cajaVistaActual && cajaVistaActual.elementos.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {cajaVistaActual.elementos.slice(0, 6).map((el, i) => (
+                        <div key={`${el.tipo}-${(el.ref as { id: string }).id}-${i}`} style={{ fontSize: '0.8rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {iconoTipo(el.tipo)} {nombreElemento(el)}
+                        </div>
+                      ))}
+                      {cajaVistaActual.elementos.length > 6 && (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>
+                          +{cajaVistaActual.elementos.length - 6} elemento(s) más
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>
+                      Carpeta vacía.
+                    </div>
+                  )}
+                </div>
+                {todosYaAqui && (
+                  <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--text-dim)' }}>
+                    Los elementos seleccionados ya están en esta carpeta.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={cerrarModalMoverCaja}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'transparent',
+                  color: 'var(--text)',
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={!puedeMoverAqui}
+                onClick={() => {
+                  if (!destinoActual) return;
+                  void (esLote
+                    ? confirmarMoverLote(destinoActual.id)
+                    : confirmarMoverElemento(destinoActual.id));
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  border: `1px solid ${puedeMoverAqui ? 'var(--accent)' : 'var(--border)'}`,
+                  backgroundColor: puedeMoverAqui ? 'var(--accent)' : 'var(--bg)',
+                  color: puedeMoverAqui ? '#06130c' : 'var(--text-dim)',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  cursor: puedeMoverAqui ? 'pointer' : 'not-allowed',
+                  opacity: puedeMoverAqui ? 1 : 0.5,
+                }}
+              >
+                {destinoActual ? 'Mover aquí' : 'Entra en una carpeta'}
+              </button>
+            </div>
+          </ModalWkf>
+        );
+      })()}
 
       {duplicando && duplicando.tipo === 'waypoint' && (
         <ModalWkf titulo="Duplicar waypoint en..." onCerrar={() => setDuplicando(null)}>
@@ -2220,54 +3059,311 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
         </ModalWkf>
       )}
 
-      {moviendoCapa && (
-        <ModalWkf titulo="Mover elemento a capa" onCerrar={() => setMoviendoCapa(null)}>
-          <p style={{ margin: '0 0 14px 0', fontSize: '0.82rem', color: 'var(--text-dim)', lineHeight: 1.4 }}>
-            Selecciona la capa de destino para "{moviendoCapa.tipo === 'elemento-capa' ? (moviendoCapa.ref.nombre?.trim() || 'Elemento') : 'Elemento'}":
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto', marginBottom: 16 }}>
-            {todasLasCapas.map(({ bloque, capa }) => {
-              const esActual =
-                moviendoCapa.tipo === 'elemento-capa' &&
-                moviendoCapa.bloqueId === bloque.id &&
-                moviendoCapa.capaId === capa.id;
-              const numEls = capa.elementos.length;
-              return (
-                <button
-                  key={`${bloque.id}-${capa.id}`}
-                  type="button"
-                  disabled={esActual}
-                  onClick={() => void confirmarMoverCapa(bloque.id, capa.id)}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    gap: 2,
-                    padding: '10px 12px',
-                    backgroundColor: esActual ? 'rgba(0,229,106,0.08)' : 'var(--bg)',
-                    border: `1px solid ${esActual ? 'var(--accent)' : 'var(--border)'}`,
-                    borderRadius: 8,
-                    color: 'var(--text)',
-                    cursor: esActual ? 'not-allowed' : 'pointer',
-                    textAlign: 'left',
-                    opacity: esActual ? 0.6 : 1,
-                  }}
-                >
-                  <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>
-                    {bloque.nombre} › {capa.nombre}
-                  </span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
-                    {numEls} elemento(s){esActual ? ' · capa actual' : ''}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <button type="button" onClick={() => setMoviendoCapa(null)} style={{ width: '100%', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)', backgroundColor: 'transparent', color: 'var(--text)', fontSize: '0.85rem', cursor: 'pointer' }}>
-            Cancelar
-          </button>
-        </ModalWkf>
-      )}
+      {(moviendoCapa || moviendoCapaLote) && (() => {
+        const esLote = Boolean(moviendoCapaLote);
+        const itemsCapa = (moviendoCapaLote ?? (moviendoCapa ? [moviendoCapa] : [])).filter(
+          (el): el is Extract<ElementoLista, { tipo: 'elemento-capa' }> =>
+            el.tipo === 'elemento-capa'
+        );
+        const bloqueActual = bloquesCapas.find((b) => b.id === moverBloqueNavId) ?? null;
+        const capasOrdenadas = bloqueActual
+          ? bloqueActual.capas.slice().sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+          : [];
+        const capaActual = capasOrdenadas.find((c) => c.id === moverCapaNavId) ?? null;
+        const esCapaActual = (bloqueId: string, capaId: string) =>
+          itemsCapa.length > 0 &&
+          itemsCapa.every((el) => el.bloqueId === bloqueId && el.capaId === capaId);
+        const enCapaActual =
+          Boolean(bloqueActual && capaActual) &&
+          esCapaActual(bloqueActual!.id, capaActual!.id);
+        const puedeMoverAqui = Boolean(bloqueActual && capaActual) && !enCapaActual;
+
+        const confirmarCrearCapaEnMover = async () => {
+          if (!bloqueActual) return;
+          const limpio = nombreCapaEnMover.trim();
+          if (!limpio) return;
+          const nueva = await crearCapaEnBloque(bloqueActual.id, limpio);
+          setNombreCapaEnMover('');
+          setCreandoCapaEnMover(false);
+          if (nueva) setMoverCapaNavId(nueva.id);
+        };
+
+        return (
+          <ModalWkf
+            titulo={
+              esLote
+                ? `Mover ${itemsCapa.length} elemento(s)`
+                : `Mover "${itemsCapa[0]?.ref.nombre?.trim() || 'Elemento'}"`
+            }
+            onCerrar={cerrarModalMoverCapa}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 12, fontSize: '0.78rem' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoverBloqueNavId(null);
+                  setMoverCapaNavId(null);
+                  setCreandoCapaEnMover(false);
+                }}
+                disabled={!bloqueActual}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: bloqueActual ? 'var(--accent)' : 'var(--text)',
+                  fontWeight: 700,
+                  cursor: bloqueActual ? 'pointer' : 'default',
+                }}
+              >
+                Bloques
+              </button>
+              {bloqueActual && (
+                <>
+                  <span style={{ color: 'var(--text-dim)' }}>›</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoverCapaNavId(null);
+                      setCreandoCapaEnMover(false);
+                    }}
+                    disabled={!capaActual}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      color: capaActual ? 'var(--accent)' : 'var(--text)',
+                      fontWeight: 700,
+                      cursor: capaActual ? 'pointer' : 'default',
+                    }}
+                  >
+                    {bloqueActual.nombre}
+                  </button>
+                </>
+              )}
+              {capaActual && (
+                <>
+                  <span style={{ color: 'var(--text-dim)' }}>›</span>
+                  <span style={{ color: 'var(--text)', fontWeight: 700 }}>{capaActual.nombre}</span>
+                </>
+              )}
+            </div>
+
+            {!bloqueActual && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto', marginBottom: 14 }}>
+                {bloquesCapas.map((bloque) => (
+                  <button
+                    key={bloque.id}
+                    type="button"
+                    onClick={() => {
+                      setMoverBloqueNavId(bloque.id);
+                      setMoverCapaNavId(null);
+                      setCreandoCapaEnMover(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 12px',
+                      backgroundColor: 'var(--bg)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 8,
+                      color: 'var(--text)',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: bloque.colorBloque || COLOR_DEFECTO_CAPA, flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {bloque.nombre}
+                      </span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+                        {bloque.capas.length} capa(s)
+                      </span>
+                    </span>
+                    <span style={{ color: 'var(--text-dim)', fontSize: '0.95rem' }}>›</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {bloqueActual && !capaActual && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto', marginBottom: 14 }}>
+                {capasOrdenadas.map((capa) => {
+                  const actual = esCapaActual(bloqueActual.id, capa.id);
+                  return (
+                    <button
+                      key={capa.id}
+                      type="button"
+                      onClick={() => {
+                        setCreandoCapaEnMover(false);
+                        setMoverCapaNavId(capa.id);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        padding: '10px 12px',
+                        backgroundColor: actual ? 'rgba(0,229,106,0.08)' : 'var(--bg)',
+                        border: `1px solid ${actual ? 'var(--accent)' : 'var(--border)'}`,
+                        borderRadius: 8,
+                        color: 'var(--text)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: capa.colorCapa || bloqueActual.colorBloque || COLOR_DEFECTO_CAPA, flexShrink: 0 }} />
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {capa.nombre}
+                        </span>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+                          {capa.elementos.length} elemento(s){actual ? ' · capa actual' : ''}
+                        </span>
+                      </span>
+                      <span style={{ color: 'var(--text-dim)', fontSize: '0.95rem' }}>›</span>
+                    </button>
+                  );
+                })}
+
+                {creandoCapaEnMover ? (
+                  <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                    <input
+                      type="text"
+                      value={nombreCapaEnMover}
+                      onChange={(e) => setNombreCapaEnMover(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void confirmarCrearCapaEnMover();
+                      }}
+                      placeholder="Nombre de la nueva capa"
+                      autoFocus
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid var(--accent)',
+                        backgroundColor: 'var(--bg)',
+                        color: 'var(--text)',
+                        fontSize: '0.85rem',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void confirmarCrearCapaEnMover()}
+                      disabled={!nombreCapaEnMover.trim()}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: '1px solid var(--accent)',
+                        backgroundColor: 'var(--accent)',
+                        color: '#06130c',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: nombreCapaEnMover.trim() ? 'pointer' : 'not-allowed',
+                        opacity: nombreCapaEnMover.trim() ? 1 : 0.5,
+                      }}
+                    >
+                      Crear
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCreandoCapaEnMover(true)}
+                    style={{
+                      marginTop: 4,
+                      padding: '9px 12px',
+                      borderRadius: 8,
+                      border: '1px dashed var(--accent)',
+                      backgroundColor: 'rgba(0, 229, 106, 0.06)',
+                      color: 'var(--accent)',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    + Nueva capa
+                  </button>
+                )}
+              </div>
+            )}
+
+            {bloqueActual && capaActual && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', backgroundColor: 'var(--bg)', marginBottom: 8, maxHeight: 200, overflowY: 'auto' }}>
+                  {capaActual.elementos.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {capaActual.elementos.slice(0, 6).map((el) => (
+                        <div key={el.id} style={{ fontSize: '0.8rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          ⬡ {el.nombre?.trim() || 'Elemento'} ({el.tipo})
+                        </div>
+                      ))}
+                      {capaActual.elementos.length > 6 && (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>
+                          +{capaActual.elementos.length - 6} elemento(s) más
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>
+                      Capa vacía.
+                    </div>
+                  )}
+                </div>
+                {enCapaActual && (
+                  <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--text-dim)' }}>
+                    Los elementos seleccionados ya están en esta capa.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={cerrarModalMoverCapa}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'transparent',
+                  color: 'var(--text)',
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={!puedeMoverAqui}
+                onClick={() => {
+                  if (!bloqueActual || !capaActual) return;
+                  void (esLote
+                    ? confirmarMoverCapaLote(bloqueActual.id, capaActual.id)
+                    : confirmarMoverCapa(bloqueActual.id, capaActual.id));
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  border: `1px solid ${puedeMoverAqui ? 'var(--accent)' : 'var(--border)'}`,
+                  backgroundColor: puedeMoverAqui ? 'var(--accent)' : 'var(--bg)',
+                  color: puedeMoverAqui ? '#06130c' : 'var(--text-dim)',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  cursor: puedeMoverAqui ? 'pointer' : 'not-allowed',
+                  opacity: puedeMoverAqui ? 1 : 0.5,
+                }}
+              >
+                {capaActual ? 'Mover aquí' : bloqueActual ? 'Elige una capa' : 'Entra en un bloque'}
+              </button>
+            </div>
+          </ModalWkf>
+        );
+      })()}
 
       {borradoCaja && (() => {
         const contenido = contarContenidoCaja(borradoCaja.id);

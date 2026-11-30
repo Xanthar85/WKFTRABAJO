@@ -11,6 +11,12 @@
 // Solo se ha tocado lo necesario para que coincida con esto.
 
 import React from 'react';
+import { useAppStore } from '../../state/store.ts';
+import {
+  OPCIONES_DISTANCIA,
+  SUFIJO_DISTANCIA,
+  type UnidadDistancia,
+} from '../../lib/unidades.ts';
 
 export interface PanelDatosNavegacionProps {
   distanciaM: number | null;
@@ -23,22 +29,55 @@ export interface PanelDatosNavegacionProps {
   rumboManual?: number | null;
 }
 
-function formatearDistancia(metros: number | null): { valor: string; sufijo: string } {
+type UnidadVelocidad = 'kt' | 'kmh' | 'mph' | 'ms';
+
+const OPCIONES_VELOCIDAD: UnidadVelocidad[] = ['kt', 'kmh', 'mph', 'ms'];
+
+const SUFIJO_VELOCIDAD: Record<UnidadVelocidad, string> = {
+  kt: 'kt',
+  kmh: 'km/h',
+  mph: 'mph',
+  ms: 'm/s',
+};
+
+function siguienteEnBucle<T>(opciones: readonly T[], actual: T): T {
+  const idx = opciones.indexOf(actual);
+  if (idx === -1) return opciones[0];
+  return opciones[(idx + 1) % opciones.length];
+}
+
+function formatearDistancia(
+  metros: number | null,
+  unidad: UnidadDistancia
+): { valor: string; sufijo: string } {
   if (metros == null || !Number.isFinite(metros) || metros < 0) {
-    return { valor: '---', sufijo: '' };
+    return { valor: '---', sufijo: SUFIJO_DISTANCIA[unidad] };
+  }
+  if (unidad === 'mi') {
+    return { valor: (metros / 1609.344).toFixed(2), sufijo: SUFIJO_DISTANCIA.mi };
+  }
+  if (unidad === 'nmi') {
+    return { valor: (metros / 1852).toFixed(2), sufijo: SUFIJO_DISTANCIA.nmi };
   }
   if (metros < 1000) {
     return { valor: Math.round(metros).toString(), sufijo: 'm' };
   }
-  return { valor: (metros / 1000).toFixed(2), sufijo: 'km' };
+  return { valor: (metros / 1000).toFixed(2), sufijo: SUFIJO_DISTANCIA.km };
 }
 
-function formatearVelocidad(ms: number | null): { valor: string; sufijo: string } {
+function formatearVelocidad(
+  ms: number | null,
+  unidad: UnidadVelocidad
+): { valor: string; sufijo: string } {
+  const sufijo = SUFIJO_VELOCIDAD[unidad];
   if (ms == null || !Number.isFinite(ms) || ms < 0) {
-    return { valor: '---', sufijo: '' };
+    return { valor: '---', sufijo };
   }
-  const kt = ms * 1.9438444924406;
-  return { valor: kt.toFixed(1), sufijo: 'kt' };
+  let valor = ms;
+  if (unidad === 'kt') valor = ms * 1.9438444924406;
+  else if (unidad === 'kmh') valor = ms * 3.6;
+  else if (unidad === 'mph') valor = ms * 2.2369362920544;
+  return { valor: valor.toFixed(1), sufijo };
 }
 
 const CARDINALES: Array<{ deg: number; label: string; esCardinal: boolean }> = [
@@ -70,10 +109,27 @@ export const PanelDatosNavegacion: React.FC<PanelDatosNavegacionProps> = ({
   modoManual = false,
   rumboManual = null,
 }) => {
-  const dist = formatearDistancia(distanciaM);
-  const vel = formatearVelocidad(velocidadMs);
+  const unidadDistancia = useAppStore((s) => s.ajustes.unidades.distancia);
+  const unidadVelocidad = useAppStore((s) => s.ajustes.unidadVelocidad ?? 'kt');
+  const setUnidades = useAppStore((s) => s.setUnidades);
+  const setUnidadVelocidad = useAppStore((s) => s.setUnidadVelocidad);
+
+  const dist = formatearDistancia(distanciaM, unidadDistancia);
+  const vel = formatearVelocidad(velocidadMs, unidadVelocidad);
   const usarTextoVelocidad =
-    typeof velocidadTexto === 'string' && velocidadTexto.trim() !== '';
+    velocidadMs == null &&
+    typeof velocidadTexto === 'string' &&
+    velocidadTexto.trim() !== '';
+
+  const rotarUnidadDistancia = () => {
+    setUnidades({
+      distancia: siguienteEnBucle(OPCIONES_DISTANCIA, unidadDistancia),
+    });
+  };
+
+  const rotarUnidadVelocidad = () => {
+    setUnidadVelocidad(siguienteEnBucle(OPCIONES_VELOCIDAD, unidadVelocidad));
+  };
 
   const tieneASeguir = rumboASeguir != null && Number.isFinite(rumboASeguir);
   const tieneManual = rumboManual != null && Number.isFinite(rumboManual);
@@ -181,6 +237,14 @@ export const PanelDatosNavegacion: React.FC<PanelDatosNavegacionProps> = ({
     fontSize: '0.75rem',
     fontWeight: 600,
     color: 'var(--text-dim)',
+  };
+
+  const cardButtonStyle: React.CSSProperties = {
+    ...cardStyle,
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    appearance: 'none',
+    WebkitTapHighlightColor: 'transparent',
   };
 
   const sinDatos = rumboASeguirNorm == null && rumboRealNorm == null;
@@ -410,16 +474,28 @@ export const PanelDatosNavegacion: React.FC<PanelDatosNavegacionProps> = ({
       </div>
 
       <div style={{ display: 'flex', gap: 6, width: '100%' }}>
-        <div style={cardStyle}>
-          <span style={cardLabelStyle}>Distancia</span>
+        <button
+          type="button"
+          onClick={rotarUnidadDistancia}
+          title={`Cambiar unidad de distancia (${SUFIJO_DISTANCIA[unidadDistancia]})`}
+          aria-label={`Cambiar unidad de distancia, actual ${SUFIJO_DISTANCIA[unidadDistancia]}`}
+          style={cardButtonStyle}
+        >
+          <span style={cardLabelStyle}>Distancia ↻</span>
           <div style={cardValorStyle}>
             <span>{dist.valor}</span>
             {dist.sufijo && <span style={cardUnidadStyle}>{dist.sufijo}</span>}
           </div>
-        </div>
+        </button>
 
-        <div style={cardStyle}>
-          <span style={cardLabelStyle}>Velocidad</span>
+        <button
+          type="button"
+          onClick={rotarUnidadVelocidad}
+          title={`Cambiar unidad de velocidad (${SUFIJO_VELOCIDAD[unidadVelocidad]})`}
+          aria-label={`Cambiar unidad de velocidad, actual ${SUFIJO_VELOCIDAD[unidadVelocidad]}`}
+          style={cardButtonStyle}
+        >
+          <span style={cardLabelStyle}>Velocidad ↻</span>
           <div style={{ ...cardValorStyle, color: 'var(--text)' }}>
             {usarTextoVelocidad ? (
               <span>{velocidadTexto}</span>
@@ -430,7 +506,7 @@ export const PanelDatosNavegacion: React.FC<PanelDatosNavegacionProps> = ({
               </>
             )}
           </div>
-        </div>
+        </button>
 
         <div style={cardStyle}>
           <span style={cardLabelStyle}>ETA</span>

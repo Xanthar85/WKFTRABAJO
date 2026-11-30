@@ -1510,6 +1510,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
         id: t.id,
         nombre: t.nombre,
         color: t.color ?? '#00B8FF',
+        clicable: t.clicable,
         puntos: (t.puntos ?? []).map((p) => [p.lat, p.lon] as [number, number]),
       }))
       .filter((t) => t.puntos.length >= 2);
@@ -1990,6 +1991,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
                 weight: 2,
                 opacity: 0.55,
                 dashArray: '4 4',
+                interactive: false,
               }}
             />
           )}
@@ -2042,6 +2044,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
                 fillOpacity: 0.22,
                 lineCap: 'round',
                 lineJoin: 'round',
+                interactive: false,
               }}
             />
           )}
@@ -2055,6 +2058,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
                 opacity: 0.85,
                 lineCap: 'round',
                 lineJoin: 'round',
+                interactive: false,
               }}
             />
           )}
@@ -2085,8 +2089,9 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
             const isSelected =
               destinoSeleccionadoMapa?.tipo === 'track' &&
               destinoSeleccionadoMapa.id === tk.id;
+            const esClicable = (tk.clicable ?? true) !== false;
             return (
-              <React.Fragment key={`track-nav-${tk.id}`}>
+              <React.Fragment key={`track-nav-${tk.id}-${esClicable ? 'c' : 'nc'}`}>
                 <Polyline
                   positions={tk.puntos}
                   pathOptions={{
@@ -2099,24 +2104,31 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
                     weight: tk.id === idResaltado ? 6 : isSelected ? 4 : 3,
                     opacity: tk.id === idResaltado ? 1 : isSelected ? 1 : 0.65,
                     className: tk.id === idResaltado ? 'wkf-track-glow' : undefined,
+                    interactive: esClicable,
                   }}
-                  eventHandlers={{
-                    click: (e) => {
-                      L.DomEvent.stopPropagation(e.originalEvent);
-                      handleTrackClick(tk);
-                    },
-                  }}
+                  eventHandlers={
+                    esClicable
+                      ? {
+                          click: (e) => {
+                            L.DomEvent.stopPropagation(e.originalEvent);
+                            handleTrackClick(tk);
+                          },
+                        }
+                      : undefined
+                  }
                 />
-                <Polyline
-                  positions={tk.puntos}
-                  pathOptions={{ weight: 24, opacity: 0, interactive: true }}
-                  eventHandlers={{
-                    click: (e) => {
-                      L.DomEvent.stopPropagation(e.originalEvent);
-                      handleTrackClick(tk);
-                    },
-                  }}
-                />
+                {esClicable && (
+                  <Polyline
+                    positions={tk.puntos}
+                    pathOptions={{ weight: 24, opacity: 0, interactive: true }}
+                    eventHandlers={{
+                      click: (e) => {
+                        L.DomEvent.stopPropagation(e.originalEvent);
+                        handleTrackClick(tk);
+                      },
+                    }}
+                  />
+                )}
               </React.Fragment>
             );
           })}
@@ -2125,32 +2137,39 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
             const isSelected =
               destinoSeleccionadoMapa?.tipo === 'waypoint' &&
               destinoSeleccionadoMapa.id === w.id;
+            const esClicable = (w.clicable ?? true) !== false;
             return (
               <Marker
-                key={`store-${w.id}`}
+                key={`store-${w.id}-${esClicable ? 'c' : 'nc'}`}
                 position={[w.lat, w.lon]}
                 icon={renderIcono(
                   w.color || '#00E56A',
                   isSelected ? 'destino' : 'normal'
                 )}
-                draggable={true}
-                interactive={true}
-                bubblingMouseEvents={false}
-                eventHandlers={{
-                  click: (e) => {
-                    L.DomEvent.stopPropagation(e.originalEvent);
-                    handleMarcadorClick(w);
-                  },
-                  dragend: (e) => {
-                    const marker = e.target as L.Marker;
-                    const latlng = marker.getLatLng();
-                    void handleWaypointDrag(w, latlng);
-                  },
-                }}
+                draggable={esClicable}
+                interactive={esClicable}
+                bubblingMouseEvents={esClicable ? false : undefined}
+                eventHandlers={
+                  esClicable
+                    ? {
+                        click: (e) => {
+                          L.DomEvent.stopPropagation(e.originalEvent);
+                          handleMarcadorClick(w);
+                        },
+                        dragend: (e) => {
+                          const marker = e.target as L.Marker;
+                          const latlng = marker.getLatLng();
+                          void handleWaypointDrag(w, latlng);
+                        },
+                      }
+                    : undefined
+                }
               >
-                <Tooltip direction="top" offset={[0, -8]} opacity={1}>
-                  {w.nombre}
-                </Tooltip>
+                {esClicable && (
+                  <Tooltip direction="top" offset={[0, -8]} opacity={1}>
+                    {w.nombre}
+                  </Tooltip>
+                )}
               </Marker>
             );
           })}

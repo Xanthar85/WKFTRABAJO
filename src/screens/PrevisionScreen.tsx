@@ -1012,7 +1012,7 @@ interface FilaCalculada {
 }
 
 const celdaBase: React.CSSProperties = {
-  padding: '5px 2px',
+  padding: '5px 6px',
   textAlign: 'center',
   whiteSpace: 'nowrap',
 };
@@ -1369,18 +1369,18 @@ const Tabla72Horas: React.FC<Tabla72HorasProps> = React.memo(({ weather, spot, l
     return null;
   }
 
-  const columnas: Array<{ key: string; label: string; unit: string }> = [
-    { key: 'hora', label: 'Hora', unit: '' },
-    { key: 'clima', label: t('factors.clima', { defaultValue: 'Clima' }), unit: '' },
-    { key: 'temp', label: 'Temp', unit: `(${SUFIJO_TEMPERATURA[u.temperatura] ?? '°C'})` },
-    { key: 'lluvia', label: 'Lluvia', unit: `(${SUFIJO_PRECIPITACION[u.precipitacion] ?? 'mm'})` },
-    { key: 'olaf', label: t('factors.olaFondo', { defaultValue: 'OlaF' }), unit: `(${SUFIJO_OLA[u.ola] ?? 'm'})` },
-    { key: 'per', label: 'Per', unit: '(s)' },
-    { key: 'olav', label: t('factors.olaViento', { defaultValue: 'OlaV' }), unit: `(${SUFIJO_OLA[u.ola] ?? 'm'})` },
-    { key: 'viento', label: 'Viento', unit: `(${SUFIJO_VIENTO[u.viento] ?? 'km/h'})` },
-    { key: 'racha', label: t('factors.racha', { defaultValue: 'Racha' }), unit: `(${SUFIJO_VIENTO[u.viento] ?? 'km/h'})` },
-    { key: 'deriva', label: t('factors.deriva', { defaultValue: 'Deriva' }), unit: '(km/h)' },
-    { key: 'act', label: 'Actividad', unit: '(x/10)' },
+  const columnas: Array<{ key: string; label: string; unit: string; minWidth: string }> = [
+    { key: 'hora', label: 'Hora', unit: '', minWidth: '3.4rem' },
+    { key: 'clima', label: t('factors.clima', { defaultValue: 'Clima' }), unit: '', minWidth: '3.4rem' },
+    { key: 'temp', label: 'Temp', unit: `(${SUFIJO_TEMPERATURA[u.temperatura] ?? '°C'})`, minWidth: '3.8rem' },
+    { key: 'lluvia', label: 'Lluvia', unit: `(${SUFIJO_PRECIPITACION[u.precipitacion] ?? 'mm'})`, minWidth: '4rem' },
+    { key: 'olaf', label: t('factors.olaFondo', { defaultValue: 'OlaF' }), unit: `(${SUFIJO_OLA[u.ola] ?? 'm'})`, minWidth: '3.8rem' },
+    { key: 'per', label: 'Per', unit: '(s)', minWidth: '3.4rem' },
+    { key: 'olav', label: t('factors.olaViento', { defaultValue: 'OlaV' }), unit: `(${SUFIJO_OLA[u.ola] ?? 'm'})`, minWidth: '3.8rem' },
+    { key: 'viento', label: 'Viento', unit: `(${SUFIJO_VIENTO[u.viento] ?? 'km/h'})`, minWidth: '4.4rem' },
+    { key: 'racha', label: t('factors.racha', { defaultValue: 'Racha' }), unit: `(${SUFIJO_VIENTO[u.viento] ?? 'km/h'})`, minWidth: '4.4rem' },
+    { key: 'deriva', label: t('factors.deriva', { defaultValue: 'Deriva' }), unit: '(km/h)', minWidth: '4.4rem' },
+    { key: 'act', label: 'Actividad', unit: '(x/10)', minWidth: '4.8rem' },
   ];
 
   return (
@@ -1396,6 +1396,7 @@ const Tabla72Horas: React.FC<Tabla72HorasProps> = React.memo(({ weather, spot, l
       <div
         style={{
           maxHeight: '55vh',
+          overflowX: 'auto',
           overflowY: 'auto',
           WebkitOverflowScrolling: 'touch',
           position: 'relative',
@@ -1404,6 +1405,7 @@ const Tabla72Horas: React.FC<Tabla72HorasProps> = React.memo(({ weather, spot, l
         <table
           style={{
             width: '100%',
+            minWidth: '44rem',
             borderCollapse: 'collapse',
             fontSize: '0.72rem',
             fontFamily: 'var(--font-mono, Fira Code, monospace)',
@@ -1423,7 +1425,8 @@ const Tabla72Horas: React.FC<Tabla72HorasProps> = React.memo(({ weather, spot, l
                 <th
                   key={col.key}
                   style={{
-                    padding: '6px 2px',
+                    padding: '6px 6px',
+                    minWidth: col.minWidth,
                     fontWeight: 600,
                     color: 'var(--text-dim)',
                     fontSize: '0.68rem',

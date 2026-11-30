@@ -49,6 +49,10 @@ import {
   borrarCapaSuelta as repoBorrarCapaSuelta,
   alternarVisibilidadCapa as repoAlternarVisibilidadCapa,
   alternarVisibilidadElemento as repoAlternarVisibilidadElemento,
+  alternarClicableElemento as repoAlternarClicableElemento,
+  alternarClicableCapa as repoAlternarClicableCapa,
+  alternarClicableBloque as repoAlternarClicableBloque,
+  alternarClicableElementosLote as repoAlternarClicableElementosLote,
   alternarFavoritoElemento as repoAlternarFavoritoElemento,
   actualizarBloque as repoActualizarBloque,
   actualizarVertice as repoActualizarVertice,
@@ -60,6 +64,8 @@ import {
   duplicarElementoCapa as repoDuplicarElementoCapa,
   restaurarColoresWKFTodos as repoRestaurarColoresWKFTodos,
   moverElementoEntreCapas as repoMoverElementoEntreCapas,
+  crearCapaEnBloque as repoCrearCapaEnBloque,
+  moverElementosEntreCapasLote as repoMoverElementosEntreCapasLote,
   reordenarCapas as repoReordenarCapas,
   reordenarElementosCapa as repoReordenarElementosCapa,
   type BloqueCapas,
@@ -211,16 +217,33 @@ interface NavegacionState {
   moverWaypointACarpeta: (wpId: string, carpetaId?: string) => Promise<void>;
   alternarFavoritoWaypoint: (id: string) => Promise<void>;
   alternarVisibleWaypoint: (id: string) => Promise<void>;
+  alternarClicableWaypoint: (id: string, clicable?: boolean) => Promise<void>;
   alternarFavoritoRuta: (id: string) => Promise<void>;
   alternarVisibleRuta: (id: string) => Promise<void>;
   alternarFavoritoTrack: (id: string) => Promise<void>;
   alternarVisibleTrack: (id: string) => Promise<void>;
+  alternarClicableTrack: (id: string, clicable?: boolean) => Promise<void>;
   alternarFavoritoBloque: (bloqueId: string) => Promise<void>;
   alternarVisibleElemento: (
     bloqueId: string,
     capaId: string,
     elementoId: string,
     visible: boolean
+  ) => Promise<void>;
+  alternarClicableElemento: (
+    bloqueId: string,
+    capaId: string,
+    elementoId: string,
+    clicable: boolean
+  ) => Promise<void>;
+  establecerClicableLote: (
+    items: Array<{
+      tipo: 'waypoint' | 'track' | 'elemento-capa';
+      id: string;
+      bloqueId?: string;
+      capaId?: string;
+    }>,
+    clicable: boolean
   ) => Promise<void>;
   alternarFavoritoElemento: (
     bloqueId: string,
@@ -253,6 +276,15 @@ interface NavegacionState {
   alternarVisibilidadBloque: (
     bloqueId: string,
     visible: boolean
+  ) => Promise<void>;
+  alternarClicableCapa: (
+    bloqueId: string,
+    capaId: string,
+    clicable: boolean
+  ) => Promise<void>;
+  alternarClicableBloque: (
+    bloqueId: string,
+    clicable: boolean
   ) => Promise<void>;
   recargarBloques: () => Promise<void>;
 
@@ -325,6 +357,10 @@ interface NavegacionState {
     id: string,
     carpetaDestinoId: string
   ) => Promise<void>;
+  moverElementosACajaLote: (
+    elementos: Array<{ tipo: 'waypoint' | 'ruta' | 'track'; id: string }>,
+    carpetaDestinoId: string
+  ) => Promise<void>;
   moverElementoCapa: (
     bloqueOrigenId: string,
     capaOrigenId: string,
@@ -332,6 +368,20 @@ interface NavegacionState {
     bloqueDestinoId: string,
     capaDestinoId: string
   ) => Promise<void>;
+  moverElementosCapaLote: (
+    elementos: Array<{
+      bloqueOrigenId: string;
+      capaOrigenId: string;
+      elementoId: string;
+    }>,
+    bloqueDestinoId: string,
+    capaDestinoId: string
+  ) => Promise<void>;
+  crearCapaEnBloque: (
+    bloqueId: string,
+    nombre: string,
+    colorCapa?: string
+  ) => Promise<Capa | null>;
   exportarCaja: (tipo: 'carpeta' | 'bloque', id: string) => Promise<void>;
   borrarElementoCapa: (bloqueId: string, capaId: string, elementoId: string) => Promise<void>;
   borrarCapaSuelta: (bloqueId: string, capaId: string) => Promise<void>;
@@ -342,6 +392,18 @@ interface NavegacionState {
   // WKF1.087: copia de seguridad completa con navegación.
   reemplazarTodo: (datos: DatosCopiaNavegacion) => Promise<void>;
   fusionarTodo: (datos: DatosCopiaNavegacion) => Promise<void>;
+}
+
+export function esDestinoCajaValido(
+  tipo: 'waypoint' | 'ruta' | 'track',
+  carpetaDestinoId: string
+): boolean {
+  if (carpetaDestinoId === WKF_FAV_ID) return false;
+  if (carpetaDestinoId === WKF_WAYPOINTS_ID) return tipo === 'waypoint';
+  if (carpetaDestinoId === WKF_RUTAS_ID) {
+    return tipo === 'ruta' || tipo === 'track';
+  }
+  return !esCajaSistema(carpetaDestinoId);
 }
 
 function sinExtension(nombre: string, formato: string): string {
@@ -610,6 +672,17 @@ export const useNavegacionStore = create<NavegacionState>((set, get) => ({
     }));
   },
 
+  alternarClicableWaypoint: async (id, clicable) => {
+    const wp = get().waypoints.find((w) => w.id === id);
+    if (!wp) return;
+    const nuevo = clicable !== undefined ? clicable : !(wp.clicable ?? true);
+    const actualizado = await repoActualizarWaypoint(id, { clicable: nuevo });
+    if (!actualizado) return;
+    set((state) => ({
+      waypoints: state.waypoints.map((w) => (w.id === id ? actualizado : w)),
+    }));
+  },
+
   alternarFavoritoRuta: async (id) => {
     const r = get().rutas.find((x) => x.id === id);
     if (!r) return;
@@ -654,6 +727,17 @@ export const useNavegacionStore = create<NavegacionState>((set, get) => ({
     }));
   },
 
+  alternarClicableTrack: async (id, clicable) => {
+    const t = get().tracks.find((x) => x.id === id);
+    if (!t) return;
+    const nuevo = clicable !== undefined ? clicable : !(t.clicable ?? true);
+    const actualizado = await repoActualizarTrack(id, { clicable: nuevo });
+    if (!actualizado) return;
+    set((state) => ({
+      tracks: state.tracks.map((x) => (x.id === id ? actualizado : x)),
+    }));
+  },
+
   alternarFavoritoBloque: async (bloqueId) => {
     const b = get().bloquesCapas.find((x) => x.id === bloqueId);
     if (!b) return;
@@ -679,6 +763,67 @@ export const useNavegacionStore = create<NavegacionState>((set, get) => ({
       bloquesCapas: state.bloquesCapas.map((b) =>
         b.id === bloqueId ? actualizado : b
       ),
+    }));
+  },
+
+  alternarClicableElemento: async (bloqueId, capaId, elementoId, clicable) => {
+    const actualizado = await repoAlternarClicableElemento(
+      bloqueId,
+      capaId,
+      elementoId,
+      clicable
+    );
+    if (!actualizado) return;
+    set((state) => ({
+      bloquesCapas: state.bloquesCapas.map((b) =>
+        b.id === bloqueId ? actualizado : b
+      ),
+    }));
+  },
+
+  establecerClicableLote: async (items, clicable) => {
+    const wpIds = items.filter((i) => i.tipo === 'waypoint').map((i) => i.id);
+    const tkIds = items.filter((i) => i.tipo === 'track').map((i) => i.id);
+    const capaEls = items
+      .filter(
+        (i): i is { tipo: 'elemento-capa'; id: string; bloqueId: string; capaId: string } =>
+          i.tipo === 'elemento-capa' && Boolean(i.bloqueId && i.capaId)
+      )
+      .map((i) => ({
+        bloqueId: i.bloqueId,
+        capaId: i.capaId,
+        elementoId: i.id,
+      }));
+
+    const wpsAct = new Map<string, Waypoint>();
+    for (const id of wpIds) {
+      const act = await repoActualizarWaypoint(id, { clicable });
+      if (act) wpsAct.set(id, act);
+    }
+    const tksAct = new Map<string, Track>();
+    for (const id of tkIds) {
+      const act = await repoActualizarTrack(id, { clicable });
+      if (act) tksAct.set(id, act);
+    }
+    const bloquesAct =
+      capaEls.length > 0
+        ? await repoAlternarClicableElementosLote(capaEls, clicable)
+        : [];
+    const bloquesMap = new Map(bloquesAct.map((b) => [b.id, b]));
+
+    set((state) => ({
+      waypoints:
+        wpsAct.size > 0
+          ? state.waypoints.map((w) => wpsAct.get(w.id) ?? w)
+          : state.waypoints,
+      tracks:
+        tksAct.size > 0
+          ? state.tracks.map((t) => tksAct.get(t.id) ?? t)
+          : state.tracks,
+      bloquesCapas:
+        bloquesMap.size > 0
+          ? state.bloquesCapas.map((b) => bloquesMap.get(b.id) ?? b)
+          : state.bloquesCapas,
     }));
   },
 
@@ -780,6 +925,30 @@ export const useNavegacionStore = create<NavegacionState>((set, get) => ({
     if (!bloque) return;
     const capas = bloque.capas.map((c) => ({ ...c, visible }));
     const actualizado = await repoActualizarBloque(bloqueId, { capas });
+    if (!actualizado) return;
+    set((state) => ({
+      bloquesCapas: state.bloquesCapas.map((b) =>
+        b.id === bloqueId ? actualizado : b
+      ),
+    }));
+  },
+
+  alternarClicableCapa: async (bloqueId, capaId, clicable) => {
+    const actualizado = await repoAlternarClicableCapa(
+      bloqueId,
+      capaId,
+      clicable
+    );
+    if (!actualizado) return;
+    set((state) => ({
+      bloquesCapas: state.bloquesCapas.map((b) =>
+        b.id === bloqueId ? actualizado : b
+      ),
+    }));
+  },
+
+  alternarClicableBloque: async (bloqueId, clicable) => {
+    const actualizado = await repoAlternarClicableBloque(bloqueId, clicable);
     if (!actualizado) return;
     set((state) => ({
       bloquesCapas: state.bloquesCapas.map((b) =>
@@ -1687,7 +1856,7 @@ ${placemarks.join('\n')}
   },
 
   moverElementoACaja: async (tipo, id, carpetaDestinoId) => {
-    if (esCajaSistema(carpetaDestinoId)) return;
+    if (!esDestinoCajaValido(tipo, carpetaDestinoId)) return;
     if (tipo === 'waypoint') {
       await repoActualizarWaypoint(id, { carpetaId: carpetaDestinoId });
       set((state) => ({
@@ -1710,6 +1879,51 @@ ${placemarks.join('\n')}
         ),
       }));
     }
+  },
+
+  moverElementosACajaLote: async (elementos, carpetaDestinoId) => {
+    const validos = elementos.filter((el) =>
+      esDestinoCajaValido(el.tipo, carpetaDestinoId)
+    );
+    if (validos.length === 0) return;
+
+    const wpIds = new Set<string>();
+    const rutaIds = new Set<string>();
+    const trackIds = new Set<string>();
+
+    for (const el of validos) {
+      if (el.tipo === 'waypoint') {
+        await repoActualizarWaypoint(el.id, { carpetaId: carpetaDestinoId });
+        wpIds.add(el.id);
+      } else if (el.tipo === 'ruta') {
+        await repoActualizarRuta(el.id, { carpetaId: carpetaDestinoId });
+        rutaIds.add(el.id);
+      } else if (el.tipo === 'track') {
+        await repoActualizarTrack(el.id, { carpetaId: carpetaDestinoId });
+        trackIds.add(el.id);
+      }
+    }
+
+    set((state) => ({
+      waypoints:
+        wpIds.size > 0
+          ? state.waypoints.map((w) =>
+              wpIds.has(w.id) ? { ...w, carpetaId: carpetaDestinoId } : w
+            )
+          : state.waypoints,
+      rutas:
+        rutaIds.size > 0
+          ? state.rutas.map((r) =>
+              rutaIds.has(r.id) ? { ...r, carpetaId: carpetaDestinoId } : r
+            )
+          : state.rutas,
+      tracks:
+        trackIds.size > 0
+          ? state.tracks.map((t) =>
+              trackIds.has(t.id) ? { ...t, carpetaId: carpetaDestinoId } : t
+            )
+          : state.tracks,
+    }));
   },
 
   moverElementoCapa: async (
@@ -1738,6 +1952,35 @@ ${placemarks.join('\n')}
       }
       return { bloquesCapas: bloques };
     });
+  },
+
+  moverElementosCapaLote: async (
+    elementos,
+    bloqueDestinoId,
+    capaDestinoId
+  ) => {
+    const actualizados = await repoMoverElementosEntreCapasLote(
+      elementos,
+      bloqueDestinoId,
+      capaDestinoId
+    );
+    if (actualizados.length === 0) return;
+
+    const mapa = new Map(actualizados.map((b) => [b.id, b]));
+    set((state) => ({
+      bloquesCapas: state.bloquesCapas.map((b) => mapa.get(b.id) ?? b),
+    }));
+  },
+
+  crearCapaEnBloque: async (bloqueId, nombre, colorCapa) => {
+    const res = await repoCrearCapaEnBloque(bloqueId, nombre, colorCapa);
+    if (!res) return null;
+    set((state) => ({
+      bloquesCapas: state.bloquesCapas.map((b) =>
+        b.id === res.bloque.id ? res.bloque : b
+      ),
+    }));
+    return res.capa;
   },
 
   exportarCaja: async (tipo, id) => {
@@ -2125,6 +2368,7 @@ async function escribirCopiaNavegacion(
       color: w.color,
       carpetaId: carpetaIdNueva,
       visible: w.visible,
+      clicable: w.clicable,
       favorito: w.favorito,
     });
     mapaWaypoints.set(w.id, creado.id);
@@ -2172,6 +2416,7 @@ async function escribirCopiaNavegacion(
       origen: t.origen,
       carpetaId: carpetaIdNueva,
       color: t.color,
+      clicable: t.clicable,
     });
   }
 

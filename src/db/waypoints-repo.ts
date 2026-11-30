@@ -22,6 +22,7 @@ export interface Waypoint {
   creadoEn: number;
   carpetaId?: string;
   visible?: boolean;
+  clicable?: boolean;
   favorito?: boolean;
   color?: string;
   orden?: number;

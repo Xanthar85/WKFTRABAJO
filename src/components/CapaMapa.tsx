@@ -81,8 +81,13 @@ export const CapaMapa: React.FC<CapaMapaProps> = ({
           return capa.elementos.map((el) => {
             if ((el.visible ?? true) === false) return null;
 
+            const esClicable =
+              (capa.clicable ?? true) !== false &&
+              (el.clicable ?? true) !== false;
+            const keyElemento = `${bloque.id}-${capa.id}-${el.id}-${esClicable ? 'c' : 'nc'}`;
+
             const handleClick = (e: L.LeafletMouseEvent) => {
-              if (!onElementoClick) return;
+              if (!esClicable || !onElementoClick) return;
               L.DomEvent.stopPropagation(e);
               onElementoClick(bloque.id, capa.id, el.id, el.tipo, el.nombre);
             };
@@ -112,12 +117,13 @@ export const CapaMapa: React.FC<CapaMapaProps> = ({
 
               return (
                 <Marker
-                  key={`${bloque.id}-${capa.id}-${el.id}`}
+                  key={keyElemento}
                   position={[lat, lon]}
                   icon={obtenerIconoPunto(colorFinal)}
-                  eventHandlers={{ click: handleClick }}
+                  interactive={esClicable}
+                  eventHandlers={esClicable ? { click: handleClick } : undefined}
                 >
-                  {el.nombre && (
+                  {esClicable && el.nombre && (
                     <Tooltip direction="top" offset={[0, -8]} opacity={1}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
                         {el.nombre}
@@ -132,7 +138,7 @@ export const CapaMapa: React.FC<CapaMapaProps> = ({
               const pts = el.coords as [number, number][];
               return (
                 <Polyline
-                  key={`${bloque.id}-${capa.id}-${el.id}`}
+                  key={keyElemento}
                   positions={pts}
                   pathOptions={{
                     color: colorFinal,
@@ -140,10 +146,11 @@ export const CapaMapa: React.FC<CapaMapaProps> = ({
                     opacity: 0.85,
                     lineCap: 'round',
                     lineJoin: 'round',
+                    interactive: esClicable,
                   }}
-                  eventHandlers={{ click: handleClick }}
+                  eventHandlers={esClicable ? { click: handleClick } : undefined}
                 >
-                  {el.nombre && (
+                  {esClicable && el.nombre && (
                     <Tooltip sticky opacity={1}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
                         {el.nombre}
@@ -158,7 +165,7 @@ export const CapaMapa: React.FC<CapaMapaProps> = ({
               const pts = el.coords as [number, number][];
               return (
                 <Polygon
-                  key={`${bloque.id}-${capa.id}-${el.id}`}
+                  key={keyElemento}
                   positions={pts}
                   pathOptions={{
                     color: colorFinal,
@@ -173,10 +180,11 @@ export const CapaMapa: React.FC<CapaMapaProps> = ({
                     fillOpacity: 0.22,
                     lineCap: 'round',
                     lineJoin: 'round',
+                    interactive: esClicable,
                   }}
-                  eventHandlers={{ click: handleClick }}
+                  eventHandlers={esClicable ? { click: handleClick } : undefined}
                 >
-                  {el.nombre && (
+                  {esClicable && el.nombre && (
                     <Tooltip sticky opacity={1}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
                         {el.nombre}
