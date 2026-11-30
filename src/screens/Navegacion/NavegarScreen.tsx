@@ -2208,12 +2208,14 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
                     const marker = e.target as L.Marker;
                     const latlng = marker.getLatLng();
                     void handleWaypointDrag(w, latlng);
+                    setWaypointMoviendoId(null);
+                    setAviso(null);
                   },
                 }}
               >
-                {esClicable && (
+                {esClicable && isMoviendo && (
                   <Tooltip direction="top" offset={[0, -8]} opacity={1}>
-                    {isMoviendo ? 'Moviendo... (Arrastra el marcador)' : `${w.nombre} (Mantén pulsado para mover)`}
+                    Moviendo... (Arrastra el marcador)
                   </Tooltip>
                 )}
               </Marker>
@@ -2240,7 +2242,10 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
             }}>
               <span>📍 Moviendo waypoint. Arrástralo en el mapa.</span>
               <button
-                onClick={() => setWaypointMoviendoId(null)}
+                onClick={() => {
+                  setWaypointMoviendoId(null);
+                  setAviso(null);
+                }}
                 style={{
                   background: '#00E56A',
                   color: '#000',
