@@ -1398,10 +1398,47 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
     }
   };
 
-  const handleAplicarModoManual = (datos: DatosModoManual) => {
-    setDatosManual(datos);
-    setModoManualActivo(true);
-    setModalManualAbierto(false);
+  const handleGuardarCoordsManual = async (coords: { lat: number; lon: number }, nombre: string) => {
+    try {
+      await crearWaypointStore({
+        nombre: nombre || 'Waypoint manual',
+        lat: coords.lat,
+        lon: coords.lon,
+      });
+      setAviso(`Waypoint "${nombre || 'Waypoint manual'}" guardado`);
+      window.setTimeout(() => setAviso(null), 2500);
+    } catch (err) {
+      console.error('Error guardando waypoint manual', err);
+      setAviso('Error guardando waypoint');
+      window.setTimeout(() => setAviso(null), 2500);
+    }
+  };
+
+  const handleAplicarModoManual = async (datos: DatosModoManual) => {
+    if (datos.tipo === 'coordenada' && datos.coords) {
+      try {
+        const nuevoWp = await crearWaypointStore({
+          nombre: datos.nombreWaypoint || 'Waypoint manual',
+          lat: datos.coords.lat,
+          lon: datos.coords.lon,
+        });
+        if (nuevoWp && nuevoWp.id) {
+          onNavegarADestino?.({ tipo: 'waypoint', id: nuevoWp.id });
+        }
+        setModoManualActivo(false);
+        setModalManualAbierto(false);
+        setAviso(`Navegando a ${datos.nombreWaypoint || 'Waypoint manual'}`);
+        window.setTimeout(() => setAviso(null), 2500);
+      } catch (err) {
+        console.error('Error navegando a coordenada manual', err);
+        setAviso('Error al establecer destino');
+        window.setTimeout(() => setAviso(null), 2500);
+      }
+    } else {
+      setDatosManual(datos);
+      setModoManualActivo(true);
+      setModalManualAbierto(false);
+    }
   };
 
   const handleParar = () => {
@@ -2522,6 +2559,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
           proaInicial={datosManual?.proaCardinal ?? 'N'}
           pedirProa={estadoBrujula !== 'activo'}
           onAplicar={handleAplicarModoManual}
+          onGuardarCoords={handleGuardarCoordsManual}
           onCancelar={() => setModalManualAbierto(false)}
         />
       )}
