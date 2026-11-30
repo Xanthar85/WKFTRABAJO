@@ -665,7 +665,7 @@ const ModalNuevoWaypoint: React.FC<ModalNuevoWaypointProps> = ({
   );
 };
 
-const AUTO_CENTRADO_PAUSA_MS = 60_000;
+const AUTO_CENTRADO_PAUSA_MS = 30_000;
 
 const STORAGE_GRABACION = 'wkf-nav-track-grabacion';
 
@@ -809,6 +809,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
 
   const pausaCentradoHastaRef = useRef<number>(0);
   const pausaTimerRef = useRef<number | null>(null);
+  const isZoomingViaButtonRef = useRef<boolean>(false);
 
   const latActual = modoManualActivo ? null : posicion?.lat ?? null;
   const lonActual = modoManualActivo ? null : posicion?.lon ?? null;
@@ -1234,6 +1235,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
       pausarCentrado();
     };
     const onZoomStart = () => {
+      if (isZoomingViaButtonRef.current) return;
       pausarCentrado();
     };
     mapInstance.on('dragstart', onDragStart);
@@ -1309,8 +1311,10 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
     setCentradoAutomatico(true);
     if (!mapInstance) return;
 
+    const currentZoom = mapInstance.getZoom ? mapInstance.getZoom() : 13;
+
     if (latActual != null && lonActual != null) {
-      mapInstance.flyTo([latActual, lonActual], 13);
+      mapInstance.flyTo([latActual, lonActual], currentZoom);
       return;
     }
 
@@ -1337,11 +1341,11 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
     ];
 
     if (todosPuntos.length === 0) {
-      mapInstance.flyTo([40.25984652281397, 0.30488072644712677], 12);
+      mapInstance.flyTo([40.25984652281397, 0.30488072644712677], currentZoom);
       return;
     }
     if (todosPuntos.length === 1) {
-      mapInstance.flyTo(todosPuntos[0], 15);
+      mapInstance.flyTo(todosPuntos[0], currentZoom);
       return;
     }
     const bounds = L.latLngBounds(todosPuntos);
@@ -2413,9 +2417,13 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
           <button
             type="button"
             onClick={() => {
+              isZoomingViaButtonRef.current = true;
               mapInstance?.zoomIn();
               setZoomInActivo(true);
-              window.setTimeout(() => setZoomInActivo(false), 300);
+              window.setTimeout(() => {
+                isZoomingViaButtonRef.current = false;
+                setZoomInActivo(false);
+              }, 300);
             }}
             title="Acercar"
             aria-label="Acercar"
@@ -2446,9 +2454,13 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
           <button
             type="button"
             onClick={() => {
+              isZoomingViaButtonRef.current = true;
               mapInstance?.zoomOut();
               setZoomOutActivo(true);
-              window.setTimeout(() => setZoomOutActivo(false), 300);
+              window.setTimeout(() => {
+                isZoomingViaButtonRef.current = false;
+                setZoomOutActivo(false);
+              }, 300);
             }}
             title="Alejar"
             aria-label="Alejar"
