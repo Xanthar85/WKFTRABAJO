@@ -27,6 +27,8 @@ export interface PanelDatosNavegacionProps {
   eta: string | null;
   modoManual?: boolean;
   rumboManual?: number | null;
+  lat?: number | null;
+  lon?: number | null;
 }
 
 type UnidadVelocidad = 'kt' | 'kmh' | 'mph' | 'ms';
@@ -108,7 +110,22 @@ export const PanelDatosNavegacion: React.FC<PanelDatosNavegacionProps> = ({
   eta,
   modoManual = false,
   rumboManual = null,
+  lat = null,
+  lon = null,
 }) => {
+  const [copiadoCoords, setCopiadoCoords] = React.useState(false);
+
+  const handleCopiarCoords = async () => {
+    if (lat == null || lon == null || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    try {
+      const texto = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      await navigator.clipboard.writeText(texto);
+      setCopiadoCoords(true);
+      setTimeout(() => setCopiadoCoords(false), 1500);
+    } catch {
+      // ignore
+    }
+  };
   const unidadDistancia = useAppStore((s) => s.ajustes.unidades.distancia);
   const unidadVelocidad = useAppStore((s) => s.ajustes.unidadVelocidad ?? 'kt');
   const setUnidades = useAppStore((s) => s.setUnidades);
@@ -451,6 +468,29 @@ export const PanelDatosNavegacion: React.FC<PanelDatosNavegacionProps> = ({
               {rumboRealNorm != null ? `${Math.round(rumboRealNorm)}°` : '—'}
             </span>
           </span>
+
+          <button
+            type="button"
+            onClick={() => void handleCopiarCoords()}
+            disabled={lat == null || lon == null}
+            title={copiadoCoords ? '¡Coordenadas copiadas!' : 'Copiar coordenadas actuales'}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: lat != null && lon != null ? 'pointer' : 'default',
+              padding: '2px 6px',
+              fontFamily: 'var(--font-mono, Fira Code, monospace)',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              color: copiadoCoords ? '#FFFFFF' : 'var(--accent)',
+              backgroundColor: copiadoCoords ? 'var(--accent)' : 'transparent',
+              borderRadius: 4,
+              transition: 'all 0.2s ease',
+              textShadow: copiadoCoords ? 'none' : '0 0 5px rgba(0,229,106,0.3)',
+            }}
+          >
+            {lat != null && lon != null ? (copiadoCoords ? '¡Copiado!' : `${lat.toFixed(5)}, ${lon.toFixed(5)}`) : '—'}
+          </button>
 
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span style={{ fontWeight: 700 }}>

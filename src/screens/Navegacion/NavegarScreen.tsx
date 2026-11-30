@@ -2499,6 +2499,8 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
           eta={sinDestino ? null : etaTexto}
           modoManual={modoManualActivo}
           rumboManual={rumboManual}
+          lat={latActual}
+          lon={lonActual}
         />
       </div>
 
