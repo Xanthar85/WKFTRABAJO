@@ -11,6 +11,21 @@ export interface VersionChangelog {
 
 export const CHANGELOG_DATA: VersionChangelog[] = [
   {
+    version: '2.0.4',
+    date: '1 de Diciembre de 2026',
+    title: 'Sincronización y Mejoras de Capas y Rendimiento',
+    features: [
+      'Flujo dinámico de movimiento de archivos y capas por lotes estilo Google Drive.',
+      'Soporte para elementos de fondo no interactivos (🔒 Fondo) en mapas tácticos.',
+    ],
+    improvements: [
+      'Optimización de encabezados responsivos en tablas móviles.',
+    ],
+    fixes: [
+      'Corrección de selección de waypoints dentro de polígonos grandes.',
+    ],
+  },
+  {
     version: '2.0.3',
     date: '1 de Diciembre de 2026',
     title: 'Actualización de Estabilidad y Historial de Mejoras',
