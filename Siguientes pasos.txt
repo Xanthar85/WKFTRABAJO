@@ -96,3 +96,14 @@
      * Reutilizar `src/lib/navegacion/bearing.ts` para recalcular distancia y rumbo al emisor en cada actualización recibida por WebSocket, además de mostrar edad del último ping (`"hace 4 s"`), velocidad y nivel de batería del emisor si está disponible.
 
 Hay mas, pero eso ya lo iremos viendo.
+
+------------------------------------------------------------------------
+
+[PENDIENTE] 9. Expansión multilingüe (APK / PWA mundial)
+-Propuesta de nuevos idiomas estratégicos para el sector náutico, de pesca y navegación:
+  * Portugués (`pt`) - Brasil y Portugal.
+  * Francés (`fr`) - Europa, Canadá y África Occidental.
+  * Italiano (`it`) y Alemán (`de`) - Mercado náutico europeo.
+  * Chino simplificado (`zh`) y Japonés (`ja`) - Mercados asiáticos de pesca y navegación.
+-Nota técnica: Mantener diccionarios de strings estructurados propios (`src/i18n/`) para evitar errores de traducción automática en términos técnicos de dominio (nudos, mar de fondo, coordenadas, etc.) y preservar la integridad de la UI y variables interpoladas.
+

@@ -1058,6 +1058,25 @@ Please explain all this to me as if I had little technical experience. What does
       nombreLabel: 'Folder name',
       moverBoton: 'Move to folder',
     },
+    pwa: {
+      instalar: 'Install',
+      tituloInstalar: 'Install application on your device',
+      tituloIos: 'Install on iPhone or iPad',
+      tituloModalIos: 'Install on iPhone / iPad',
+      instruccionesIos: '1. Tap the <strong>Share</strong> button (square icon with upward arrow) in the Safari toolbar.<br /><br />2. Scroll down and select <strong>Add to Home Screen</strong>.',
+      entendido: 'Understood',
+    },
+    changelog: {
+      whatsNew: "🚀 What's New in WKF!",
+      history: '📜 Improvement History',
+      whatsNewSub: 'Check out the latest improvements added in this version.',
+      historySub: 'Complete log of updates and application changes.',
+      actual: 'Current',
+      features: '✨ New Features',
+      improvements: '⚡ Improvements',
+      fixes: '🐛 Bug Fixes',
+      entendido: 'Understood',
+    },
   },
 };
 // src/i18n/strings.en.ts

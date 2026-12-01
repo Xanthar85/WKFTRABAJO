@@ -11,6 +11,8 @@ import { useNavegacionStore } from './state/navegacion-store.ts';
 import { FirstRun } from './screens/FirstRun.tsx';
 import { Home } from './screens/Home.tsx';
 import { Logo } from './components/Logo.tsx';
+import { APP_VERSION } from './lib/version.ts';
+import { ChangelogModal } from './components/ChangelogModal.tsx';
 
 export const App: React.FC = () => {
   const { i18n } = useTranslation();
@@ -20,6 +22,20 @@ export const App: React.FC = () => {
   const cargadoNavegacion = useNavegacionStore((state) => state.cargado);
   const cargarNavegacion = useNavegacionStore((state) => state.cargar);
   const [minimoSplashPasado, setMinimoSplashPasado] = React.useState(false);
+  const [showWhatsNew, setShowWhatsNew] = React.useState(false);
+
+  useEffect(() => {
+    if (!firstRunDone) return;
+    const lastSeen = window.localStorage.getItem('wkf_last_seen_version');
+    if (lastSeen !== APP_VERSION) {
+      setShowWhatsNew(true);
+    }
+  }, [firstRunDone]);
+
+  const handleCloseWhatsNew = () => {
+    window.localStorage.setItem('wkf_last_seen_version', APP_VERSION);
+    setShowWhatsNew(false);
+  };
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return;
@@ -147,6 +163,11 @@ export const App: React.FC = () => {
     <>
       <Analytics />
       {firstRunDone ? <Home /> : <FirstRun />}
+      <ChangelogModal
+        isOpen={showWhatsNew}
+        onClose={handleCloseWhatsNew}
+        isWhatsNew={true}
+      />
     </>
   );
 };

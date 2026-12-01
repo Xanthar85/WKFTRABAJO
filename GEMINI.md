@@ -41,6 +41,7 @@ Estas reglas son **órdenes de sistema inquebrantables** diseñadas para forzar 
 
 ## 🛡️ PROTOCOLO DE FLUJO LENTO E IMPARABLE (SLOW & STEADY)
 - **Granularidad:** Ejecutar cambios de uno en uno, sin inventar ni realizar refactorizaciones ajenas al objetivo ("cero limpieza no solicitada").
+- **Actualización de Versiones (Regla Estricta):** SIEMPRE Y EN TODO CASO, al actualizar la versión del proyecto, se deben actualizar de forma sincronizada TODOS los archivos que referencian o gestionan el sistema de versiones (`package.json`, `version.json`, `capacitor.config.ts`, `capacitor.config.json`, `src/lib/version.ts`, `src/lib/changelog.ts`, y `android/app/build.gradle`).
 - **Pausas Estrictas y Criterio de Selección:**
   - **20 segundos:** Pausa mínima entre comandos atómicos consecutivos, consultas ligeras y pasos incrementales en serie.
   - **60 segundos:** Pausa aplicada en subfases pesadas, compilaciones, procesamiento masivo de archivos o tras acumular múltiples turnos previos de alta carga.

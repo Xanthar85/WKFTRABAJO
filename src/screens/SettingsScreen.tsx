@@ -65,6 +65,7 @@ import {
 import type { FormatoCoords } from '../lib/coords.ts';
 import type { NivelColorTabla } from '../lib/verdict-color.ts';
 import { APP_VERSION } from '../lib/version.ts';
+import { ChangelogModal } from '../components/ChangelogModal.tsx';
 import {
   OPCIONES_VIENTO,
   OPCIONES_OLA,
@@ -186,6 +187,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showChangelog, setShowChangelog] = React.useState(false);
 
   const language = useAppStore((s) => s.language);
   const setLanguage = useAppStore((s) => s.setLanguage);
@@ -2751,6 +2753,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </span>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setShowChangelog(true)}
+            style={{
+              width: '100%',
+              padding: '12px 16px',
+              borderRadius: 10,
+              border: '1px solid var(--border)',
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              color: 'var(--accent, #3b82f6)',
+              fontSize: '0.9rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              marginBottom: 14,
+            }}
+          >
+            📜 Ver Historial de Mejoras (Changelog)
+          </button>
+
           <p
             style={{
               fontSize: '0.85rem',
@@ -2782,6 +2807,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </a>
         </div>
       </div>
+
+      <ChangelogModal
+        isOpen={showChangelog}
+        onClose={() => setShowChangelog(false)}
+      />
 
       {editandoKayakPropio !== null && (
         <ModalKayakPropio

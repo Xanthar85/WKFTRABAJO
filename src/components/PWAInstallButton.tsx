@@ -1,9 +1,11 @@
 // src/components/PWAInstallButton.tsx
 // WKF — Botón de instalación de la PWA
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { usePWAInstall } from '../hooks/usePWAInstall.ts';
 
 export const PWAInstallButton: React.FC = () => {
+  const { t } = useTranslation();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
@@ -18,7 +20,7 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        title="Instalar aplicación en tu dispositivo"
+        title={t('pwa.tituloInstalar')}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -36,7 +38,7 @@ export const PWAInstallButton: React.FC = () => {
         }}
       >
         <span style={{ fontSize: '1rem', lineHeight: 1 }}>📲</span>
-        <span>Instalar</span>
+        <span>{t('pwa.instalar')}</span>
       </button>
     );
   }
@@ -48,7 +50,7 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          title="Instalar en iPhone o iPad"
+          title={t('pwa.tituloIos')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -65,7 +67,7 @@ export const PWAInstallButton: React.FC = () => {
           }}
         >
           <span style={{ fontSize: '1rem', lineHeight: 1 }}>📲</span>
-          <span>Instalar</span>
+          <span>{t('pwa.instalar')}</span>
         </button>
 
         {showIOSGuide && (
@@ -103,7 +105,7 @@ export const PWAInstallButton: React.FC = () => {
                   color: 'var(--accent)',
                 }}
               >
-                Instalar en iPhone / iPad
+                {t('pwa.tituloModalIos')}
               </h3>
               <p
                 style={{
@@ -112,11 +114,8 @@ export const PWAInstallButton: React.FC = () => {
                   color: 'var(--text-dim)',
                   margin: '0 0 16px 0',
                 }}
-              >
-                1. Toca el botón <strong>Compartir</strong> (icono de cuadrado con flecha hacia arriba) en la barra de Safari.<br />
-                <br />
-                2. Desplázate hacia abajo y selecciona <strong>Añadir a pantalla de inicio</strong>.
-              </p>
+                dangerouslySetInnerHTML={{ __html: t('pwa.instruccionesIos') }}
+              />
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
@@ -132,7 +131,7 @@ export const PWAInstallButton: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                Entendido
+                {t('pwa.entendido')}
               </button>
             </div>
           </div>

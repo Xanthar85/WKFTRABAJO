@@ -1,0 +1,58 @@
+// src/lib/changelog.ts
+
+export interface VersionChangelog {
+  version: string;
+  date: string;
+  title: string;
+  features?: string[];
+  improvements?: string[];
+  fixes?: string[];
+}
+
+export const CHANGELOG_DATA: VersionChangelog[] = [
+  {
+    version: '2.0.3',
+    date: '1 de Diciembre de 2026',
+    title: 'Actualización de Estabilidad y Historial de Mejoras',
+    features: [
+      'Incorporación del Historial de Mejoras (Changelog) en Configuración y Modal de Novedades.',
+    ],
+    improvements: [
+      'Optimización del rendimiento general y renderizado del mapa táctico.',
+      'Mejora en la gestión de copias de seguridad de navegación.',
+    ],
+    fixes: [
+      'Corrección de pequeños detalles de diseño responsivo en pantallas móviles.',
+    ],
+  },
+  {
+    version: '2.0.2',
+    date: '15 de Noviembre de 2026',
+    title: 'Mejoras de Navegación y Waypoints',
+    features: [
+      'Selector de densidad de waypoints para la grabación de tracks.',
+    ],
+    improvements: [
+      'Soporte ampliado para importación de archivos GPX/KML complejos.',
+    ],
+    fixes: [
+      'Estabilización de permisos GPS en dispositivos Android.',
+    ],
+  },
+  {
+    version: '2.0.1',
+    date: '1 de Noviembre de 2026',
+    title: 'Lanzamiento Inicial v2.0',
+    features: [
+      'Nueva interfaz moderna con soporte para temas personalizables.',
+      'Módulos avanzados de meteorología, mareas, sol y luna.',
+      'Gestión offline con IndexedDB para rutas, waypoints y capas.',
+    ],
+    improvements: [
+      'Diseño adaptado para PWA y APK nativo con Capacitor.',
+    ],
+    fixes: [
+      'Resolución de incidencias de caché en navegadores móviles.',
+    ],
+  },
+];

@@ -1060,6 +1060,25 @@ Por favor, explícame todo esto como si tuviera poca experiencia técnica. Qué 
       nombreLabel: 'Nombre de la carpeta',
       moverBoton: 'Mover a carpeta',
     },
+    pwa: {
+      instalar: 'Instalar',
+      tituloInstalar: 'Instalar aplicación en tu dispositivo',
+      tituloIos: 'Instalar en iPhone o iPad',
+      tituloModalIos: 'Instalar en iPhone / iPad',
+      instruccionesIos: '1. Toca el botón <strong>Compartir</strong> (icono de cuadrado con flecha hacia arriba) en la barra de Safari.<br /><br />2. Desplázate hacia abajo y selecciona <strong>Añadir a pantalla de inicio</strong>.',
+      entendido: 'Entendido',
+    },
+    changelog: {
+      whatsNew: '🚀 ¡Novedades en WKF!',
+      history: '📜 Historial de Mejoras',
+      whatsNewSub: 'Conoce las últimas mejoras añadidas en esta versión.',
+      historySub: 'Registro completo de actualizaciones y cambios de la aplicación.',
+      actual: 'Actual',
+      features: '✨ Nuevas Funciones',
+      improvements: '⚡ Mejoras',
+      fixes: '🐛 Correcciones',
+      entendido: 'Entendido',
+    },
   },
 };
 
