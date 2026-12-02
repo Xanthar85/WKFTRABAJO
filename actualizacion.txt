@@ -1,0 +1,32 @@
+ACTUALIZACIÓN WKF — VERSIÓN 2.0.4 (RELEASE APK)
+
+1. DESCRIPCIÓN PARA LA RELEASE DE GITHUB (v2.0.4):
+--------------------------------------------------------------------------------
+WKF v2.0.4 — Estabilidad y Robustez GPS en Segundo Plano
+- Robustecimiento crítico de la grabación GPS en segundo plano (Foreground Service con notificación persistente en Android).
+- App State Listener (sincronización automática de estado al volver a primer plano tras llamadas o suspensiones).
+- WakeLock automático vinculado a la navegación y grabación activa mediante `@capawesome/capacitor-keep-awake` para prevenir el modo Doze del procesador.
+- Optimizaciones de estabilidad y persistencia en IndexedDB.
+--------------------------------------------------------------------------------
+
+2. PASOS PARA GENERAR EL APK DE RELEASE:
+--------------------------------------------------------------------------------
+git status
+npm run build
+npx cap sync android
+vercel ls --limit 1
+git add 
+git commit -m "feat(v2.0.4): robustecimiento de grabacion GPS en segundo plano y app state sync"
+git push origin main
+vercel ls --limit 1
+git status
+cd android
+./gradlew assembleRelease
+cd ..
+vercel ls --limit 1
+npm run build
+npx cap sync android
+cd android
+.\gradlew.bat assembleRelease
+cd ..
+-------------------------

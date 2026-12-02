@@ -1099,7 +1099,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recorderEstado]);
 
-  // ─── Wake lock (dueño único: NavegarScreen) ────────────────────────
+  // ─── Wake lock (dueño único: NavegarScreen) + App Background Resilience ──
   useEffect(() => {
     let cancelado = false;
     void mantenerPantallaEncendida().then((h) => {
@@ -1110,8 +1110,27 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
       }
       wakeLockRef.current = h;
     });
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        console.log('[WKF AppState] App vuelta a primer plano. Verificando recorder y wake lock.');
+        if (wakeLockRef.current && !wakeLockRef.current.estaActivo()) {
+          void mantenerPantallaEncendida().then((h) => {
+            if (h && !cancelado) wakeLockRef.current = h;
+          });
+        }
+        if (recorderRef.current && recorderRef.current.estado() === 'recording') {
+          recorderRef.current.reanudar();
+          ultimoPuntoTrackTsRef.current = Date.now();
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       cancelado = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       wakeLockRef.current?.parar();
       wakeLockRef.current = null;
     };

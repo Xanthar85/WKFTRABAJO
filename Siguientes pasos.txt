@@ -107,3 +107,11 @@ Hay mas, pero eso ya lo iremos viendo.
   * Chino simplificado (`zh`) y Japonés (`ja`) - Mercados asiáticos de pesca y navegación.
 -Nota técnica: Mantener diccionarios de strings estructurados propios (`src/i18n/`) para evitar errores de traducción automática en términos técnicos de dominio (nudos, mar de fondo, coordenadas, etc.) y preservar la integridad de la UI y variables interpoladas.
 
+------------------------------------------------------------------------
+
+[IMPLEMENTADO] 10. Robustecimiento de Grabación GPS en Segundo Plano (Foreground Service y App State Sync)      
+-Garantizar grabación continua sin cortes durante llamadas o minimización de la app (estándar de grandes marcas):
+  * **Foreground Service con Notificación Persistente**: Mantener un servicio nativo activo con notificación fija en Android para evitar que el sistema operativo suspenda el chip GPS o congele el proceso en segundo plano (vía `@capacitor-community/background-geolocation`).
+  * **App State Listener (Visibility Change / App State Sync)**: Detectar el retorno a primer plano tras una llamada o suspensión y forzar la reactivación instantánea del `watchPosition` y reanudación del track recorder.
+  * **WakeLock Automático**: Vincular `KeepAwake` (`@capawesome/capacitor-keep-awake`) al estado de navegación y grabación activa para prevenir el modo Doze del procesador y mantener la pantalla encendida.
+
