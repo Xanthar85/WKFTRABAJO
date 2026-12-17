@@ -4647,5 +4647,39 @@ const ModalSelectorBateria: React.FC<{
   );
 };
 
+
+// Sección añadida para gestión de batería y permisos GPS
+const SeccionGPSBateria: React.FC = () => {
+  return (
+    <div style={{ padding: '16px', background: 'var(--card-bg, #1e1e1e)', borderRadius: '12px', marginTop: '16px', border: '1px solid var(--border-color, #333)' }}>
+      <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '8px', color: 'var(--text-main, #fff)' }}>
+        Optimizador de Batería y GPS
+      </h3>
+      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted, #aaa)', marginBottom: '12px' }}>
+        Para evitar cortes en la grabación de rutas en segundo plano (especialmente en Xiaomi, Samsung y Huawei), asegúrate de conceder permisos de ubicación permanente y desactivar la optimización de batería para esta aplicación en los ajustes de tu dispositivo Android.
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          alert("Ve a Ajustes de Android > Aplicaciones > WKF > Batería y selecciona 'Sin restricciones' o 'No optimizar'.");
+        }}
+        style={{
+          padding: '8px 12px',
+          borderRadius: '6px',
+          border: 'none',
+          backgroundColor: 'var(--accent, #3b82f6)',
+          color: '#fff',
+          fontSize: '0.8rem',
+          fontWeight: 600,
+          cursor: 'pointer'
+        }}
+      >
+        Ver guía de optimización
+      </button>
+    </div>
+  );
+};
+
+
 export default SettingsScreen;
 // src/screens/SettingsScreen.tsx
