@@ -2,31 +2,45 @@ ACTUALIZACIÓN WKF — VERSIÓN 2.0.4 (RELEASE APK)
 
 1. DESCRIPCIÓN PARA LA RELEASE DE GITHUB (v2.0.4):
 --------------------------------------------------------------------------------
-WKF v2.0.4 — Estabilidad y Robustez GPS en Segundo Plano
-- Robustecimiento crítico de la grabación GPS en segundo plano (Foreground Service con notificación persistente en Android).
-- App State Listener (sincronización automática de estado al volver a primer plano tras llamadas o suspensiones).
-- WakeLock automático vinculado a la navegación y grabación activa mediante `@capawesome/capacitor-keep-awake` para prevenir el modo Doze del procesador.
-- Optimizaciones de estabilidad y persistencia en IndexedDB.
+🚀 WKF v2.0.4 — Sincronización, GPS en Segundo Plano y Mejoras de Capas y Rendimiento
+
+  ✨ Novedades y Características Principales
+   - Gestión por Lotes y Movimiento Dinámico: Flujo avanzado estilo Google Drive / Android para mover archivos y capas entre carpetas de forma masiva e intuitiva, incluyendo soporte de selección múltiple.
+   - Elementos de Fondo en Mapas (`🔒 Fondo`): Soporte de elementos no interactivos en capas, waypoints y tracks en Leaflet (`interactive: false`), permitiendo interactuar con el mapa táctico sin interferencias al pulsar sobre polígonos o áreas grandes.
+   - Historial de Mejoras (Changelog): Módulo integrado en Configuración y Modal de Novedades para consultar notas de versión detalladas de cada actualización.
+
+  🔧 Robustecimiento Técnico, Mejoras y Correcciones (v2.0.4)
+   - Robustecimiento de Grabación GPS en Segundo Plano:
+     · Foreground Service con Notificación Persistente: Mantenimiento de un servicio nativo activo con notificación fija en Android vía `@capacitor-community/background-geolocation` para evitar que el sistema operativo suspenda el chip GPS o congele procesos en segundo plano.
+     · App State Listener (Sincronización de Estado): Detección automática del retorno a primer plano tras llamadas o minimizaciones para forzar la reactivación instantánea del `watchPosition` y la reanudación del grabador de tracks.
+     · WakeLock Automático (`KeepAwake`): Vinculación estricta con `@capawesome/capacitor-keep-awake` durante la navegación y grabación activa para prevenir el modo Doze del procesador y mantener la pantalla encendida.
+   - Interfaz y UI Móvil: Optimización general de encabezados de tablas con fuentes adaptadas para visualización cómoda en dispositivos móviles.
+   - Corrección de Polígonos y Waypoints: Depuración en la selección y creación de waypoints dentro de polígonos complejos.
+   - Persistencias y Estabilidad: Consolidación de IndexedDB para almacenamiento robusto offline en entornos náuticos.
 --------------------------------------------------------------------------------
 
 2. PASOS PARA GENERAR EL APK DE RELEASE:
 --------------------------------------------------------------------------------
-git status
-npm run build
-npx cap sync android
-vercel ls --limit 1
-git add 
-git commit -m "feat(v2.0.4): robustecimiento de grabacion GPS en segundo plano y app state sync"
-git push origin main
-vercel ls --limit 1
-git status
-cd android
-./gradlew assembleRelease
-cd ..
-vercel ls --limit 1
+1. Compilación del proyecto web frontend (Vite):
+   npm run build
+
+2. Sincronización de los cambios con Capacitor (Android):
+   npx cap sync android
+
+3. Compilación del APK de release en Android (Gradle):
+   cd android
+   .\gradlew.bat assembleRelease
+   cd ..
+
+4. Ubicación del APK generado:
+   android/app/build/outputs/apk/release/app-release.apk
+--------------------------------------------------------------------------------
+
+3. COMANDOS CMD PARA EJECUTAR EN EL TERMINAL:
+--------------------------------------------------------------------------------
 npm run build
 npx cap sync android
 cd android
 .\gradlew.bat assembleRelease
 cd ..
--------------------------
+--------------------------------------------------------------------------------

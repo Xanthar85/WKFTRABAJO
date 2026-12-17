@@ -8,3 +8,4 @@ coverage/
 !.env.example
 keystore.properties 
 .vercel
+.agent_workspace/

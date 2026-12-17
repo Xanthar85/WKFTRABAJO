@@ -3149,6 +3149,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           onClose={() => setModalBateriaAbierto(false)}
         />
       )}
+      <SeccionGPSBateria />
     </div>
   );
 };

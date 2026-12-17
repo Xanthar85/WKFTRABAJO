@@ -64,12 +64,73 @@ export function iniciarGPS(
 
   if (Capacitor.isNativePlatform()) {
     let watcherId: string | null = null;
+    let fallbackActivo = false;
+    let webWatchId: number | null = null;
 
     if (typeof onSinSenal === 'function') {
       timer = window.setTimeout(() => {
         if (!primeraPosicion && !parado) onSinSenal();
       }, timeoutMs);
     }
+
+    const activarFallbackWeb = () => {
+      if (parado || fallbackActivo) return;
+      fallbackActivo = true;
+      console.warn('[WKF GPS] BackgroundGeolocation no disponible o falló. Activando fallback a navigator.geolocation estándar.');
+
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        onEstado('error');
+        onError('no_disponible');
+        return;
+      }
+
+      const handleExitoWeb = (pos: GeolocationPosition) => {
+        if (parado) return;
+        const precision = pos.coords.accuracy;
+        if (!Number.isFinite(precision) || precision > precisionMaxima) return;
+        if (!primeraPosicion) {
+          primeraPosicion = true;
+          limpiarTimer();
+          onEstado('activo');
+        }
+        onPosicion({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          precision,
+          rumbo: pos.coords.heading != null && !Number.isNaN(pos.coords.heading) ? pos.coords.heading : null,
+          velocidad: pos.coords.speed != null && !Number.isNaN(pos.coords.speed) ? pos.coords.speed : null,
+          timestamp: pos.timestamp,
+        });
+      };
+
+      const handleErrorWeb = (err: GeolocationPositionError) => {
+        if (parado) return;
+        let motivo: MotivoErrorGPS = 'desconocido';
+        if (err.code === err.PERMISSION_DENIED) motivo = 'permiso_denegado';
+        else if (err.code === err.POSITION_UNAVAILABLE) motivo = 'no_disponible';
+        else if (err.code === err.TIMEOUT) motivo = 'timeout';
+
+        if (motivo === 'permiso_denegado' || motivo === 'no_disponible') {
+          limpiarTimer();
+          parado = true;
+          onEstado('error');
+          onError(motivo);
+          return;
+        }
+        onEstado('buscando');
+      };
+
+      try {
+        webWatchId = navigator.geolocation.watchPosition(handleExitoWeb, handleErrorWeb, {
+          enableHighAccuracy: true,
+          maximumAge: 2000,
+          timeout: 20000,
+        });
+      } catch {
+        onEstado('error');
+        onError('desconocido');
+      }
+    };
 
     void BackgroundGeolocation.addWatcher(
       {
@@ -80,13 +141,12 @@ export function iniciarGPS(
         distanceFilter: 3,
       },
       (location?: Location, error?: CallbackError) => {
-        if (parado) return;
+        if (parado || fallbackActivo) return;
         if (error) {
           if (error.code === 'NOT_AUTHORIZED') {
-            parado = true;
-            limpiarTimer();
             onEstado('error');
             onError('permiso_denegado');
+            activarFallbackWeb();
           } else {
             onEstado('buscando');
           }
@@ -113,14 +173,14 @@ export function iniciarGPS(
         }
       }
     ).then((id) => {
-      if (parado) void BackgroundGeolocation.removeWatcher({ id });
-      else watcherId = id;
+      if (parado) {
+        void BackgroundGeolocation.removeWatcher({ id });
+      } else {
+        watcherId = id;
+      }
     }).catch(() => {
-      if (!parado) {
-        parado = true;
-        limpiarTimer();
-        onEstado('error');
-        onError('desconocido');
+      if (!parado && !fallbackActivo) {
+        activarFallbackWeb();
       }
     });
 
@@ -132,6 +192,10 @@ export function iniciarGPS(
         if (watcherId) {
           void BackgroundGeolocation.removeWatcher({ id: watcherId });
           watcherId = null;
+        }
+        if (webWatchId !== null) {
+          navigator.geolocation.clearWatch(webWatchId);
+          webWatchId = null;
         }
         onEstado('inactivo');
       },
