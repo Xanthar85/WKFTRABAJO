@@ -2480,7 +2480,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </button>
           </div>
 
-          {/* Fase 21: densidad de waypoints del track */}
+          {/* Optimizador de Batería y GPS */}
           <div
             style={{
               marginTop: 16,
@@ -2495,7 +2495,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 marginBottom: 4,
               }}
             >
-              {t('settings.densidadTrack')}
+              Optimizador de Batería y GPS
             </div>
             <p
               style={{
@@ -2505,45 +2505,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 margin: '0 0 10px 0',
               }}
             >
-              {t('settings.densidadTrackDesc')}
+              Para evitar cortes en la grabación de rutas en segundo plano (Xiaomi, Samsung, Huawei), concede permisos de ubicación permanente y desactiva la optimización de batería.
             </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {OPCIONES_DENSIDAD.map(({ valor, metros, labelKey }) => {
-                const activo = ajustes.densidadWaypointsTrack === valor;
-                return (
-                  <button
-                    key={valor}
-                    type="button"
-                    onClick={() => setDensidadWaypointsTrack(valor)}
-                    style={{
-                      ...buttonOptionStyle(activo),
-                      textAlign: 'left',
-                      padding: '10px 12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span style={{ fontWeight: activo ? 700 : 500 }}>
-                      {activo ? '✓ ' : ''}
-                      {t(labelKey, {
-                        defaultValue: `${valor} (${metros} m)`,
-                      })}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: 'Fira Code, monospace',
-                        fontSize: '0.78rem',
-                        color: activo ? 'var(--accent)' : 'var(--text-muted)',
-                      }}
-                    >
-                      {metros} m
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                alert("Ve a Ajustes de Android > Aplicaciones > WKF > Batería y selecciona 'Sin restricciones' o 'No optimizar'.");
+              }}
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: 8,
+                border: '1px solid var(--accent)',
+                backgroundColor: 'rgba(0, 229, 106, 0.10)',
+                color: 'var(--accent)',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                textAlign: 'center',
+              }}
+            >
+              📖 Ver guía de optimización de batería
+            </button>
           </div>
         </div>
 
@@ -3149,7 +3132,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           onClose={() => setModalBateriaAbierto(false)}
         />
       )}
-      <SeccionGPSBateria />
     </div>
   );
 };
