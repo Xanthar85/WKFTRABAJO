@@ -20,12 +20,12 @@
 
 ------------------------------------------------------------------------
 
-[PENDIENTE] 6. Coordenadas en tiempo real copiables en PanelDatosNavegacion.tsx
+[IMPLEMENTADO] 6. Coordenadas en tiempo real copiables en PanelDatosNavegacion.tsx (commit 7513c30)
 -En // src/screens/Navegacion/PanelDatosNavegacion.tsx entre "Rumbo Real xxxº" y "xxxº rumbo a seguir", saldran en todo momento las coordenadas en tiempo real del dispositivo o del kayak. Al pulsar las coordenadas que estaran en verde wkf, estas se copiaran al portapapeles de forma automatica.
 
 ------------------------------------------------------------------------
 
-[PENDIENTE] 7. Modo manual con detección automática de coordenadas
+[IMPLEMENTADO] 7. Modo manual con detección automática de coordenadas (commit b859448)
 -En // src/screens/NavegacionScreen.tsx esta el boton de modo manual. Este panel mantiene su funcion tal y como esta ahora. Sin embargo le añadiremos una funcion nueva. Al introducir unas coordenadas en la casilla de rumbo verdadero, la aplicacion marcara esa ubicacion como si de un waypoint se tratase y podra guardarlo (Hay que añadir boton guardar) o navegar hasta el con solo pulsar aplicar. Para ello el modal tendra que diferenciar si le estan introduciendo una coordenada o un rumbo.
 
   Notas de implementación (Paso 7):
@@ -48,7 +48,7 @@
 
 ------------------------------------------------------------------------
 
-[PENDIENTE] 8. Waypoints dinámicos y rastreo en tiempo real por código de sesión
+[CONGELADO] 8. Waypoints dinámicos y rastreo en tiempo real por código de sesión
 -Way poins dinamicos. quiero añadir esta funcionalidad a WKF
 	Proyecto: Sistema de Waypoints Dinámicos y Rastreo en Tiempo Real por Código de Sesión (Entornos Náuticos / Kayaks).
 
@@ -99,7 +99,7 @@ Hay mas, pero eso ya lo iremos viendo.
 
 ------------------------------------------------------------------------
 
-[PENDIENTE] 9. Expansión multilingüe (APK / PWA mundial)
+[CONGELADO] 9. Expansión multilingüe (APK / PWA mundial)
 -Propuesta de nuevos idiomas estratégicos para el sector náutico, de pesca y navegación:
   * Portugués (`pt`) - Brasil y Portugal.
   * Francés (`fr`) - Europa, Canadá y África Occidental.

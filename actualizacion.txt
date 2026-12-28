@@ -1,22 +1,27 @@
-ACTUALIZACIÓN WKF — VERSIÓN 2.0.4 (RELEASE APK)
+ACTUALIZACIÓN WKF — VERSIÓN 2.0.5 (RELEASE APK)
 
-1. DESCRIPCIÓN PARA LA RELEASE DE GITHUB (v2.0.4):
+1. DESCRIPCIÓN PARA LA RELEASE DE GITHUB (v2.0.5):
 --------------------------------------------------------------------------------
-🚀 WKF v2.0.4 — Sincronización, GPS en Segundo Plano y Mejoras de Capas y Rendimiento
+🚀 WKF v2.0.5 — Grabación GPS Fluida y Asistente Nativo de Permisos Android
 
-  ✨ Novedades y Características Principales
-   - Gestión por Lotes y Movimiento Dinámico: Flujo avanzado estilo Google Drive / Android para mover archivos y capas entre carpetas de forma masiva e intuitiva, incluyendo soporte de selección múltiple.
-   - Elementos de Fondo en Mapas (`🔒 Fondo`): Soporte de elementos no interactivos en capas, waypoints y tracks en Leaflet (`interactive: false`), permitiendo interactuar con el mapa táctico sin interferencias al pulsar sobre polígonos o áreas grandes.
-   - Historial de Mejoras (Changelog): Módulo integrado en Configuración y Modal de Novedades para consultar notas de versión detalladas de cada actualización.
+  ✨ Novedades Principales
+   - Asistente Interactivo de Permisos GPS y Batería (Ajustes): Sustituye la tarjeta estática por un checklist en vivo con detección real de estado y botones directos a las pantallas nativas de Android:
+     · GPS del dispositivo activado
+     · Ubicación precisa en primer plano
+     · Ubicación en segundo plano ("Permitir todo el tiempo")
+     · Notificaciones persistentes (Android 13+)
+     · Exención de optimización de batería ("Sin restricciones")
+     · Acceso adicional según fabricante (Xiaomi/Redmi/POCO, Huawei/Honor, Samsung, Oppo/Realme/OnePlus, Vivo)
+   - Plugin Nativo Propio (`WkfPermissionsPlugin.java`): Gestiona consultas/solicitudes de permisos, intents nativos de Android y el evento `appStateChange` sin añadir dependencias npm externas.
+   - Aviso previo en Navegación: Si faltan permisos críticos de segundo plano o batería al pulsar Grabar track, se muestra una advertencia compacta.
 
-  🔧 Robustecimiento Técnico, Mejoras y Correcciones (v2.0.4)
-   - Robustecimiento de Grabación GPS en Segundo Plano:
-     · Foreground Service con Notificación Persistente: Mantenimiento de un servicio nativo activo con notificación fija en Android vía `@capacitor-community/background-geolocation` para evitar que el sistema operativo suspenda el chip GPS o congele procesos en segundo plano.
-     · App State Listener (Sincronización de Estado): Detección automática del retorno a primer plano tras llamadas o minimizaciones para forzar la reactivación instantánea del `watchPosition` y la reanudación del grabador de tracks.
-     · WakeLock Automático (`KeepAwake`): Vinculación estricta con `@capawesome/capacitor-keep-awake` durante la navegación y grabación activa para prevenir el modo Doze del procesador y mantener la pantalla encendida.
-   - Interfaz y UI Móvil: Optimización general de encabezados de tablas con fuentes adaptadas para visualización cómoda en dispositivos móviles.
-   - Corrección de Polígonos y Waypoints: Depuración en la selección y creación de waypoints dentro de polígonos complejos.
-   - Persistencias y Estabilidad: Consolidación de IndexedDB para almacenamiento robusto offline en entornos náuticos.
+  🔧 Mejoras Técnicas y Correcciones (v2.0.5)
+   - Dueño Único del GPS: Eliminado el segundo `iniciarGPS()` dentro de `track-recorder.ts`; `NavegarScreen.tsx` mantiene un único watcher y alimenta directamente al grabador mediante `registrarPosicion()`.
+   - Recuperación Real al Volver a Primer Plano: `escucharCambioEstadoApp()` combina el evento nativo `appStateChange` con `visibilitychange` y reinicia el watcher GPS único si no hubo señal reciente (corrigiendo el anterior NO-OP de `reanudar()`).
+   - Captura de Puntos en Lote (`getLocations()`): Parche en `BackgroundGeolocationService.java` (script idempotente `.agent_workspace/scripts/patch_bg_geolocation.py`) para emitir todos los puntos acumulados cuando Android despierta el proceso, evitando saltos en línea recta.
+   - Correcciones en `src/lib/navegacion/gps.ts`: Sin fallback web tras `NOT_AUTHORIZED`, limpieza garantizada de watchers nativo/web y `leerPosicionPuntual()` con timeout programado antes de `addWatcher` sin abortar en el primer fix > 50 m.
+   - Sincronización de Identidad y Versiones: Alineados `package.json`, `version.json`, `capacitor.config.ts`, `capacitor.config.json`, `src/lib/version.ts`, `src/lib/changelog.ts` y `android/app/build.gradle` (`2.0.5`, `versionCode 52`, `com.wkftrabajo.wkftrabajo`).
+   - Limpieza de Código Muerto: Eliminados `SeccionGPSBateria`, `OPCIONES_DENSIDAD` y `setDensidadWaypointsTrack` sin uso en `SettingsScreen.tsx`.
 --------------------------------------------------------------------------------
 
 2. PASOS PARA GENERAR EL APK DE RELEASE:
@@ -36,11 +41,8 @@ ACTUALIZACIÓN WKF — VERSIÓN 2.0.4 (RELEASE APK)
    android/app/build/outputs/apk/release/app-release.apk
 --------------------------------------------------------------------------------
 
-3. COMANDOS CMD PARA EJECUTAR EN EL TERMINAL:
+3. NOTA DE MANTENIMIENTO:
 --------------------------------------------------------------------------------
-npm run build
-npx cap sync android
-cd android
-.\gradlew.bat assembleRelease
-cd ..
+- Tras ejecutar `npm install`, reaplicar el parche de lotes en el plugin de geolocalización con:
+  python .agent_workspace/scripts/patch_bg_geolocation.py
 --------------------------------------------------------------------------------

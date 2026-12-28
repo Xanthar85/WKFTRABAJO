@@ -19,10 +19,10 @@ import {
   type FranjaUsuario,
   type ImportFailReason,
   type Embarcacion,
-  type DensidadWaypointsTrack,
   type FiltroMapa,
   buscarEmbarcacionPorId,
 } from '../state/store.ts';
+import { AsistentePermisosGPS } from '../components/AsistentePermisosGPS.tsx';
 import {
   useNavegacionStore,
   type DatosCopiaNavegacion,
@@ -123,23 +123,6 @@ const FILTROS_MAPA: Array<{ valor: FiltroMapa; labelKey: string; descKey: string
   { valor: 'oscuro',   labelKey: 'settings.mapaFiltroOscuro',   descKey: 'settings.mapaFiltroOscuroDesc' },
 ];
 
-const OPCIONES_DENSIDAD: Array<{
-  valor: DensidadWaypointsTrack;
-  metros: number;
-  labelKey: string;
-}> = [
-  { valor: 'preciso', metros: 25, labelKey: 'settings.densidadTrackPreciso' },
-  { valor: 'fino', metros: 50, labelKey: 'settings.densidadTrackFino' },
-  { valor: 'normal', metros: 100, labelKey: 'settings.densidadTrackNormal' },
-  { valor: 'ancho', metros: 200, labelKey: 'settings.densidadTrackAncho' },
-  { valor: 'largo', metros: 500, labelKey: 'settings.densidadTrackLargo' },
-  {
-    valor: 'muy_largo',
-    metros: 1000,
-    labelKey: 'settings.densidadTrackMuyLargo',
-  },
-];
-
 const MAPA_MOTIVO_A_CLAVE_I18N: Record<ImportFailReason, string> = {
   no_es_objeto: 'import.errors.notObject',
   version_incorrecta: 'import.errors.wrongVersion',
@@ -209,9 +192,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const setVibracionLlegada = useAppStore((s) => s.setVibracionLlegada);
   const setFiltroMapa = useAppStore((s) => s.setFiltroMapa);
   const setUnidadVelocidad = useAppStore((s) => s.setUnidadVelocidad);
-  const setDensidadWaypointsTrack = useAppStore(
-    (s) => s.setDensidadWaypointsTrack
-  );
   const resetAll = useAppStore((s) => s.resetAll);
   const exportState = useAppStore((s) => s.exportState);
   const importState = useAppStore((s) => s.importState);
@@ -2480,54 +2460,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </button>
           </div>
 
-          {/* Optimizador de Batería y GPS */}
-          <div
-            style={{
-              marginTop: 16,
-              paddingTop: 14,
-              borderTop: '1px solid var(--border)',
-            }}
-          >
-            <div
-              style={{
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                marginBottom: 4,
-              }}
-            >
-              Optimizador de Batería y GPS
-            </div>
-            <p
-              style={{
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                lineHeight: 1.4,
-                margin: '0 0 10px 0',
-              }}
-            >
-              Para evitar cortes en la grabación de rutas en segundo plano (Xiaomi, Samsung, Huawei), concede permisos de ubicación permanente y desactiva la optimización de batería.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                alert("Ve a Ajustes de Android > Aplicaciones > WKF > Batería y selecciona 'Sin restricciones' o 'No optimizar'.");
-              }}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: 8,
-                border: '1px solid var(--accent)',
-                backgroundColor: 'rgba(0, 229, 106, 0.10)',
-                color: 'var(--accent)',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                textAlign: 'center',
-              }}
-            >
-              📖 Ver guía de optimización de batería
-            </button>
-          </div>
+          {/* Optimizador de Batería y GPS (Asistente nativo interactivo) */}
+          <AsistentePermisosGPS />
         </div>
 
         {/* Tutorial */}
@@ -4629,40 +4563,6 @@ const ModalSelectorBateria: React.FC<{
     </div>
   );
 };
-
-
-// Sección añadida para gestión de batería y permisos GPS
-const SeccionGPSBateria: React.FC = () => {
-  return (
-    <div style={{ padding: '16px', background: 'var(--card-bg, #1e1e1e)', borderRadius: '12px', marginTop: '16px', border: '1px solid var(--border-color, #333)' }}>
-      <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '8px', color: 'var(--text-main, #fff)' }}>
-        Optimizador de Batería y GPS
-      </h3>
-      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted, #aaa)', marginBottom: '12px' }}>
-        Para evitar cortes en la grabación de rutas en segundo plano (especialmente en Xiaomi, Samsung y Huawei), asegúrate de conceder permisos de ubicación permanente y desactivar la optimización de batería para esta aplicación en los ajustes de tu dispositivo Android.
-      </p>
-      <button
-        type="button"
-        onClick={() => {
-          alert("Ve a Ajustes de Android > Aplicaciones > WKF > Batería y selecciona 'Sin restricciones' o 'No optimizar'.");
-        }}
-        style={{
-          padding: '8px 12px',
-          borderRadius: '6px',
-          border: 'none',
-          backgroundColor: 'var(--accent, #3b82f6)',
-          color: '#fff',
-          fontSize: '0.8rem',
-          fontWeight: 600,
-          cursor: 'pointer'
-        }}
-      >
-        Ver guía de optimización
-      </button>
-    </div>
-  );
-};
-
 
 export default SettingsScreen;
 // src/screens/SettingsScreen.tsx

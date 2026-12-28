@@ -11,6 +11,24 @@ export interface VersionChangelog {
 
 export const CHANGELOG_DATA: VersionChangelog[] = [
   {
+    version: '2.0.5',
+    date: '28 de Diciembre de 2026',
+    title: 'Grabación GPS Fluida y Asistente Nativo de Permisos',
+    features: [
+      'Asistente interactivo de permisos GPS y batería en Ajustes con accesos directos a las ventanas nativas de Android (ubicación precisa, segundo plano, notificaciones, batería sin restricciones y ajustes por fabricante).',
+      'Plugin nativo WkfPermissionsPlugin con detección real de estado y evento appStateChange.',
+    ],
+    improvements: [
+      'Arquitectura de dueño único del GPS: NavegarScreen alimenta al grabador de tracks sin duplicar watchers en segundo plano.',
+      'Captura de todos los puntos GPS entregados en lote (getLocations) para evitar saltos en línea recta.',
+      'Aviso previo al pulsar Grabar si faltan permisos críticos de segundo plano o batería.',
+    ],
+    fixes: [
+      'Corrección del ciclo de vida y fallback en gps.ts y del timeout/limpieza en leerPosicionPuntual.',
+      'Eliminado código muerto en Ajustes (SeccionGPSBateria, OPCIONES_DENSIDAD, setDensidadWaypointsTrack).',
+    ],
+  },
+  {
     version: '2.0.4',
     date: '1 de Diciembre de 2026',
     title: 'Sincronización y Mejoras de Capas y Rendimiento',

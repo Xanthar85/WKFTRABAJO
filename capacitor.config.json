@@ -1,11 +1,12 @@
 {
-  "appId": "com.wkf.app",
-  "appName": "WKF",
+  "appId": "com.wkftrabajo.wkftrabajo",
+  "appName": "WKFTrabajo",
+  "version": "2.0.5",
   "webDir": "dist",
   "plugins": {
-    "CapacitorUpdater": {
-      "appId": "com.wkf.app",
-      "version": "0.1.3"
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 0
     }
   }
 }

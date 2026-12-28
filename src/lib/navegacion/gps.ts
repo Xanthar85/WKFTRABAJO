@@ -73,12 +73,30 @@ export function iniciarGPS(
       }, timeoutMs);
     }
 
+    const limpiarWatcherNativo = () => {
+      if (watcherId) {
+        const id = watcherId;
+        watcherId = null;
+        void BackgroundGeolocation.removeWatcher({ id });
+      }
+    };
+
+    const limpiarWatcherWeb = () => {
+      if (webWatchId !== null) {
+        navigator.geolocation.clearWatch(webWatchId);
+        webWatchId = null;
+      }
+    };
+
     const activarFallbackWeb = () => {
       if (parado || fallbackActivo) return;
       fallbackActivo = true;
+      limpiarWatcherNativo();
       console.warn('[WKF GPS] BackgroundGeolocation no disponible o falló. Activando fallback a navigator.geolocation estándar.');
 
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        limpiarTimer();
+        parado = true;
         onEstado('error');
         onError('no_disponible');
         return;
@@ -112,6 +130,7 @@ export function iniciarGPS(
 
         if (motivo === 'permiso_denegado' || motivo === 'no_disponible') {
           limpiarTimer();
+          limpiarWatcherWeb();
           parado = true;
           onEstado('error');
           onError(motivo);
@@ -127,6 +146,8 @@ export function iniciarGPS(
           timeout: 20000,
         });
       } catch {
+        limpiarTimer();
+        parado = true;
         onEstado('error');
         onError('desconocido');
       }
@@ -144,9 +165,12 @@ export function iniciarGPS(
         if (parado || fallbackActivo) return;
         if (error) {
           if (error.code === 'NOT_AUTHORIZED') {
+            // No lanzar fallback web si el usuario/sistema denegó el permiso o desactivó el GPS
+            limpiarTimer();
+            limpiarWatcherNativo();
+            parado = true;
             onEstado('error');
             onError('permiso_denegado');
-            activarFallbackWeb();
           } else {
             onEstado('buscando');
           }
@@ -173,7 +197,7 @@ export function iniciarGPS(
         }
       }
     ).then((id) => {
-      if (parado) {
+      if (parado || fallbackActivo) {
         void BackgroundGeolocation.removeWatcher({ id });
       } else {
         watcherId = id;
@@ -189,14 +213,8 @@ export function iniciarGPS(
         if (parado) return;
         parado = true;
         limpiarTimer();
-        if (watcherId) {
-          void BackgroundGeolocation.removeWatcher({ id: watcherId });
-          watcherId = null;
-        }
-        if (webWatchId !== null) {
-          navigator.geolocation.clearWatch(webWatchId);
-          webWatchId = null;
-        }
+        limpiarWatcherNativo();
+        limpiarWatcherWeb();
         onEstado('inactivo');
       },
     };
@@ -297,15 +315,24 @@ export function leerPosicionPuntual(): Promise<PosicionGPS | null> {
     return new Promise((resolve) => {
       let watcherId: string | null = null;
       let resuelto = false;
+      let timeoutId: number | null = null;
 
       const terminar = (val: PosicionGPS | null) => {
         if (resuelto) return;
         resuelto = true;
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+          timeoutId = null;
+        }
         if (watcherId) {
-          void BackgroundGeolocation.removeWatcher({ id: watcherId });
+          const id = watcherId;
+          watcherId = null;
+          void BackgroundGeolocation.removeWatcher({ id });
         }
         resolve(val);
       };
+
+      timeoutId = window.setTimeout(() => terminar(null), 15000);
 
       void BackgroundGeolocation.addWatcher(
         {
@@ -314,14 +341,17 @@ export function leerPosicionPuntual(): Promise<PosicionGPS | null> {
           distanceFilter: 0,
         },
         (location?: Location, error?: CallbackError) => {
+          if (resuelto) return;
           if (error) {
-            terminar(null);
+            if (error.code === 'NOT_AUTHORIZED') {
+              terminar(null);
+            }
             return;
           }
-          if (location && !resuelto) {
+          if (location) {
             const precision = location.accuracy;
+            // Seguir esperando un fix válido hasta que venza el timeout
             if (!Number.isFinite(precision) || precision > PRECISION_MAXIMA_DEFECTO) {
-              terminar(null);
               return;
             }
             terminar({
@@ -335,8 +365,11 @@ export function leerPosicionPuntual(): Promise<PosicionGPS | null> {
           }
         }
       ).then((id) => {
-        watcherId = id;
-        setTimeout(() => terminar(null), 15000);
+        if (resuelto) {
+          void BackgroundGeolocation.removeWatcher({ id });
+        } else {
+          watcherId = id;
+        }
       }).catch(() => {
         terminar(null);
       });

@@ -74,6 +74,12 @@ import {
   mantenerPantallaEncendida,
   type WakeLockHandle,
 } from '../../lib/navegacion/wake-lock.ts';
+import {
+  escucharCambioEstadoApp,
+  esAndroidNativo,
+  obtenerEstadoPermisosNativos,
+  faltanPermisosCriticos,
+} from '../../lib/navegacion/permisos-nativos.ts';
 import type { PuntoTrack } from '../../db/tracks-repo.ts';
 import {
   leerGrabacionActiva,
@@ -762,6 +768,8 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
   const [trackIniciado, setTrackIniciado] = useState(false);
   const [avisoHuecoTrack, setAvisoHuecoTrack] = useState(false);
   const ultimoPuntoTrackTsRef = useRef<number>(0);
+  const ultimoFixGpsTsRef = useRef<number>(0);
+  const [gpsReinicioSeq, setGpsReinicioSeq] = useState(0);
   const grabacionRestauradaRef = useRef(false);
 
   // Modo creación de waypoint (absorbe MapaScreen).
@@ -1070,25 +1078,20 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
     const CHEQUEO_MS = 60 * 1000;
 
     const interval = window.setInterval(() => {
-      if (recorderEstado !== 'recording') return;
-      const ultimo = ultimoPuntoTrackTsRef.current;
+      if (recorderRef.current?.estado() !== 'recording') return;
+      const ultimo = Math.max(ultimoFixGpsTsRef.current, ultimoPuntoTrackTsRef.current);
       if (ultimo === 0) return;
       const inactivoMs = Date.now() - ultimo;
       if (inactivoMs < UMBRAL_INACTIVIDAD_MS) return;
 
       console.warn(
-        '[WKF Watchdog] Sin puntos nuevos en',
+        '[WKF Watchdog] Sin señal GPS en',
         Math.round(inactivoMs / 1000),
-        's. Reiniciando watch GPS.'
+        's. Reiniciando watcher único GPS.'
       );
 
-      const rec = recorderRef.current;
-      if (!rec) return;
-
-      rec.parar();
-      rec.arrancar();
-
-      ultimoPuntoTrackTsRef.current = Date.now();
+      ultimoFixGpsTsRef.current = Date.now();
+      setGpsReinicioSeq((n) => n + 1);
       setAviso(
         'GPS reiniciado automáticamente por inactividad. Comprueba la señal.'
       );
@@ -1111,38 +1114,40 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
       wakeLockRef.current = h;
     });
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        console.log('[WKF AppState] App vuelta a primer plano. Verificando recorder y wake lock.');
-        if (wakeLockRef.current && !wakeLockRef.current.estaActivo()) {
-          void mantenerPantallaEncendida().then((h) => {
-            if (h && !cancelado) wakeLockRef.current = h;
-          });
-        }
-        if (recorderRef.current && recorderRef.current.estado() === 'recording') {
-          recorderRef.current.reanudar();
-          ultimoPuntoTrackTsRef.current = Date.now();
+    const dejarDeEscuchar = escucharCambioEstadoApp((isActive) => {
+      if (!isActive || cancelado) return;
+      console.log('[WKF AppState] App vuelta a primer plano. Verificando GPS y wake lock.');
+      if (!wakeLockRef.current || !wakeLockRef.current.estaActivo()) {
+        void mantenerPantallaEncendida().then((h) => {
+          if (h && !cancelado) wakeLockRef.current = h;
+        });
+      }
+      if (recorderRef.current?.estado() === 'recording') {
+        const ultimo = ultimoFixGpsTsRef.current;
+        if (ultimo === 0 || Date.now() - ultimo > 15000) {
+          ultimoFixGpsTsRef.current = Date.now();
+          setGpsReinicioSeq((n) => n + 1);
         }
       }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    });
 
     return () => {
       cancelado = true;
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      dejarDeEscuchar();
       wakeLockRef.current?.parar();
       wakeLockRef.current = null;
     };
   }, []);
 
-  // ─── GPS ────────────────────────────────────────────────────────────
+  // ─── GPS (dueño único: NavegarScreen alimenta al track-recorder) ────
   useEffect(() => {
     let cancelado = false;
     const handle = iniciarGPS(
       (p) => {
         if (cancelado) return;
+        ultimoFixGpsTsRef.current = Date.now();
         setPosicion(p);
+        recorderRef.current?.registrarPosicion(p);
       },
       (e) => {
         if (cancelado) return;
@@ -1185,7 +1190,7 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
       gpsHandleRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [gpsReinicioSeq]);
 
   // ─── Brújula ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -1619,9 +1624,23 @@ export const NavegarScreen: React.FC<NavegarScreenProps> = ({
   const empezarAGrabar = () => {
     const rec = crearRecorder();
     rec.arrancar();
+    if (posicion) {
+      rec.registrarPosicion(posicion);
+    }
+    ultimoFixGpsTsRef.current = Date.now();
     setRecorderEstado('recording');
     setTrackIniciado(true);
     setAviso(null);
+    if (esAndroidNativo()) {
+      void obtenerEstadoPermisosNativos().then((estado) => {
+        if (faltanPermisosCriticos(estado)) {
+          setAviso(
+            'Faltan permisos de segundo plano o batería. Revísalos en Ajustes > Optimizador de Batería y GPS para evitar cortes.'
+          );
+          window.setTimeout(() => setAviso(null), 6000);
+        }
+      });
+    }
   };
 
 
